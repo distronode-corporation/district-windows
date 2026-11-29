@@ -379,3 +379,30 @@ fn only_a_list_that_may_read_next_time_offers_a_retry() {
     assert!(!retryable(Err(ApiError::Forbidden(ErrorDetail::default()))));
     assert!(retryable(Err(server_error())));
 }
+
+/// An overview with no recent call says so where the calls would be.
+#[test]
+fn an_overview_with_no_recent_calls_says_so() {
+    let session = signed_in().answer(
+        |e| matches!(e, Effect::LoadOverview { .. }),
+        |ticket| Event::OverviewLoaded {
+            ticket,
+            result: Ok(contracts::decode(
+                "district-overview.json",
+                with(
+                    with(
+                        contracts::json("district-overview.json"),
+                        "workspaceId",
+                        "ws-1",
+                    ),
+                    "recentCalls",
+                    json!([]),
+                ),
+            )),
+        },
+    );
+    let view = overview_of(&session);
+    assert_eq!(view.status, LoadStatus::Ready);
+    assert!(view.recent_calls.is_empty());
+    assert!(view.recent_calls_empty.is_some_and(|text| !text.is_empty()));
+}

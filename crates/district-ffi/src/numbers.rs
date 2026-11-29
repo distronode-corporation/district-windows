@@ -607,10 +607,9 @@ fn confirmation_view(admin: &NumberAdmin, asked: &NumberConfirmation) -> NumberC
     NumberConfirmationView {
         title: asked.title().to_owned(),
         body: asked.body(),
-        confirm: admin
-            .confirm_label()
-            .unwrap_or_else(|| asked.action())
-            .to_owned(),
+        // `confirm_label` is `None` only when nothing is being asked, and this
+        // is the view of what is: it always has a label here.
+        confirm: admin.confirm_label().unwrap_or_default().to_owned(),
         close: write.close_label().to_owned(),
         destructive: asked.is_destructive(),
         can_confirm: write.is_armed(),
@@ -861,13 +860,6 @@ fn toll_free_view(admin: &NumberAdmin, can_change: bool) -> TollFreeView {
 mod tests {
     use super::*;
 
-    fn admin_event(action: NumberAdminAction) -> NumberAdminEvent {
-        match action.event() {
-            Event::Marketplace(MarketplaceEvent::Numbers(event)) => event,
-            other => panic!("not a numbers event: {other:?}"),
-        }
-    }
-
     #[test]
     fn each_action_is_its_core_event() {
         let number = || "+14165550100".to_owned();
@@ -909,37 +901,48 @@ mod tests {
                 NumberAdminAction::CancelConfirmation,
                 NumberAdminEvent::CancelConfirmation,
             ),
+            (
+                NumberAdminAction::EditSipTrunk {
+                    form: SipTrunkFormInput {
+                        name: "a".to_owned(),
+                        domain: "b".to_owned(),
+                        ip_addresses: "c".to_owned(),
+                    },
+                },
+                NumberAdminEvent::EditSipTrunk(SipTrunkForm {
+                    name: "a".to_owned(),
+                    domain: "b".to_owned(),
+                    ip_addresses: "c".to_owned(),
+                }),
+            ),
+            (
+                NumberAdminAction::EditTollFree {
+                    form: TollFreeFormInput {
+                        phone_number: "+18005550188".to_owned(),
+                        business_name: "Acme".to_owned(),
+                        opt_in_image_url: "https://example.com/a.png".to_owned(),
+                        message_content: String::new(),
+                        use_case: "Marketing".to_owned(),
+                    },
+                },
+                // The fields this app leaves to the service stay blank.
+                NumberAdminEvent::EditTollFree(TollFreeForm {
+                    phone_number: "+18005550188".to_owned(),
+                    business_name: "Acme".to_owned(),
+                    website: String::new(),
+                    use_case: "Marketing".to_owned(),
+                    message_content: String::new(),
+                    opt_in_flow: String::new(),
+                    opt_in_image_url: "https://example.com/a.png".to_owned(),
+                }),
+            ),
         ];
         for (action, event) in pairs {
-            assert_eq!(admin_event(action), event);
+            assert_eq!(
+                action.event(),
+                Event::Marketplace(MarketplaceEvent::Numbers(event))
+            );
         }
-        let sip = match admin_event(NumberAdminAction::EditSipTrunk {
-            form: SipTrunkFormInput {
-                name: "a".to_owned(),
-                domain: "b".to_owned(),
-                ip_addresses: "c".to_owned(),
-            },
-        }) {
-            NumberAdminEvent::EditSipTrunk(sip) => sip,
-            _ => panic!("not the SIP form"),
-        };
-        assert_eq!((sip.name.as_str(), sip.domain.as_str()), ("a", "b"));
-        let toll_free = match admin_event(NumberAdminAction::EditTollFree {
-            form: TollFreeFormInput {
-                phone_number: "+18005550188".to_owned(),
-                business_name: "Acme".to_owned(),
-                opt_in_image_url: "https://example.com/a.png".to_owned(),
-                message_content: String::new(),
-                use_case: "Marketing".to_owned(),
-            },
-        }) {
-            NumberAdminEvent::EditTollFree(toll_free) => toll_free,
-            _ => panic!("not the toll-free form"),
-        };
-        // The fields this app leaves to the service stay blank.
-        assert!(toll_free.website.is_empty());
-        assert!(toll_free.opt_in_flow.is_empty());
-        assert_eq!(toll_free.use_case, "Marketing");
     }
 
     #[test]

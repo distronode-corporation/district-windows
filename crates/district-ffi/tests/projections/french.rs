@@ -24,6 +24,17 @@ fn screen_in(locale: Locale, name: &str) -> String {
     .replace('\u{a0}', " ")
 }
 
+/// The overview's average call is the core's French form of its seconds, not
+/// the service's English label.
+#[test]
+fn the_overviews_average_call_is_written_the_french_way() {
+    let french = screen_in(Locale::FrCa, "overview-loaded-finish-setup");
+    assert!(french.contains("\"3 min 12 s\""), "{french}");
+    assert!(!french.contains("3m 12s"), "{french}");
+    let english = screen_in(Locale::En, "overview-loaded-finish-setup");
+    assert!(english.contains("\"3m 12s\""), "{english}");
+}
+
 #[test]
 fn a_call_row_gives_its_length_the_french_way() {
     let french = screen_in(Locale::FrCa, "calls-loaded");

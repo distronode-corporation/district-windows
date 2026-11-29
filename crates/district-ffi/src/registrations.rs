@@ -629,25 +629,28 @@ mod tests {
                 ..
             }
         ));
-        let (heading, not_purchasable) = match requirements_view(&RequirementsState::NoRegulation {
-            country: "US".to_owned(),
-            purchasable: false,
-        }) {
+        assert!(matches!(
+            requirements_view(&RequirementsState::NoRegulation {
+                country: "US".to_owned(),
+                purchasable: false,
+            }),
             RequirementsView::NoRegulation {
                 heading,
-                not_purchasable,
+                not_purchasable: Some(_),
                 ..
-            } => (heading, not_purchasable),
-            _ => panic!("no regulation"),
-        };
-        assert_eq!(heading, "US \u{b7} No registration required");
-        assert!(not_purchasable.is_some());
+            } if heading == "US \u{b7} No registration required"
+        ));
         assert!(matches!(
             requirements_view(&RequirementsState::Loading),
             RequirementsView::Loading { .. }
         ));
 
         let mut admin = NumberAdmin::default();
+        // Not read yet, or on its way: the list is loading.
+        assert_eq!(
+            registrations_view(&admin, true).list_status,
+            LoadStatus::Loading
+        );
         admin.registrations.list = RegistrationList::Failed(failure);
         assert!(matches!(
             registrations_view(&admin, true).list_status,

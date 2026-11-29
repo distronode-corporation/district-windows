@@ -459,6 +459,25 @@ fn the_registrations_are_confirmed() {
     assert!(view(&filed).admin.carrier.unwrap().notice.is_some());
 }
 
+/// An account with no SIP trunk yet is told so, under the trunk form.
+#[test]
+fn no_sip_trunk_yet_says_so() {
+    let session = done(
+        carrier_tab(held(signed_in())),
+        |call| matches!(call, NumberCall::SipTrunks),
+        Ok(NumberAnswer::SipTrunks(SipTrunksResponse {
+            success: true,
+            trunks: Vec::new(),
+        })),
+    );
+    let sip = view(&session).admin.carrier.unwrap().sip;
+    assert_eq!(sip.status, district_ffi::LoadStatus::Ready);
+    assert!(sip.trunks.is_empty());
+    let empty = sip.empty.expect("an empty list says so");
+    assert!(!empty.title.is_empty());
+    assert!(!empty.body.is_empty());
+}
+
 /// A carrier tab read that fails says so, each in its own place.
 #[test]
 fn the_carrier_tab_reads_fail_apart() {
