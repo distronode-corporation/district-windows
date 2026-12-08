@@ -11,6 +11,12 @@ The detail of 3.4.0 and 3.5.0 for developers. The `[3.5.0]` and `[3.4.0]` sectio
 are the releases' notes (each tag's GitHub Release is made from its section), so this
 detail moves under them once 3.5.0 is out.
 
+### Security
+
+- serde_json 1.0.157, which fixes RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped
+  JSON validation), RUSTSEC-2026-0650 (parsing a `Value` from untrusted input could overflow the
+  stack) and RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
+
 ### Added
 
 - The Registrations tab on the phone numbers screen, as on Android: a country's regulatory
