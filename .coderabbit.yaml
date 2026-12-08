@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Thin repository layer over the organization's central CodeRabbit config
+# (distronode-corporation/coderabbit). `inheritance: true` merges that file
+# underneath this one, and having a file of its own makes CodeRabbit read this
+# repository's own guideline files (CONTRIBUTING.md) instead of the central
+# repository's. Keep this file to what is specific to this repository.
+inheritance: true
+reviews:
+  path_instructions:
+    - path: "**/build.rs"
+      instructions: >-
+        Build scripts: no network access and no writes outside OUT_DIR.
+    - path: "**/deny.toml"
+      instructions: >-
+        Every new advisory ignore carries the reason it is tolerated and what
+        would retire it, as the header of this file requires; flag one that does
+        not, and flag a new licence exception that states no reason.
