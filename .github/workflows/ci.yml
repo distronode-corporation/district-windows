@@ -49,17 +49,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
 
 # Least privilege at the top level, so a job added later starts read-only instead
 # of inheriting the repository's default token scope. Nothing in CI writes.
 permissions:
   contents: read
 
-# Per ref, and only pull requests cancel in flight: a superseded pull request run
-# is waste, a superseded main run is history.
+# Per ref, and pull requests and merge-queue runs cancel in flight: a superseded pull
+# request run is waste, a superseded main run is history. A re-queued entry reuses its queue
+# ref, so without this its new run waits behind the dead run of the removed entry.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 env:
   CARGO_TERM_COLOR: always
