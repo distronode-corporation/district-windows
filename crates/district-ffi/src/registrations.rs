@@ -640,10 +640,12 @@ mod tests {
                 ..
             } if heading == "US \u{b7} No registration required"
         ));
-        assert!(matches!(
+        assert_eq!(
             requirements_view(&RequirementsState::Loading),
-            RequirementsView::Loading { .. }
-        ));
+            RequirementsView::Loading {
+                eyebrow: ns::numbers_requirements_eyebrow(l()).to_owned()
+            }
+        );
 
         let mut admin = NumberAdmin::default();
         // Not read yet, or on its way: the list is loading.
@@ -651,11 +653,11 @@ mod tests {
             registrations_view(&admin, true).list_status,
             LoadStatus::Loading
         );
-        admin.registrations.list = RegistrationList::Failed(failure);
-        assert!(matches!(
+        admin.registrations.list = RegistrationList::Failed(failure.clone());
+        assert_eq!(
             registrations_view(&admin, true).list_status,
-            LoadStatus::Failed { .. }
-        ));
+            LoadStatus::failed(ns::numbers_registrations_failed(l()), &failure)
+        );
         admin.registrations.list =
             RegistrationList::Ready(district_model::NumberRegistrationsResponse {
                 success: true,
@@ -667,6 +669,73 @@ mod tests {
         assert!(view.empty.is_some());
         assert!(view.status_caption.is_none());
         assert_eq!(view.gates.len(), 1, "only the lists that name a country");
+    }
+
+    /// A viewer is shown the heading alone, even with a regulation read; a
+    /// member is shown what the regulation asks for, and a list holding a
+    /// filing is captioned rather than called empty.
+    #[test]
+    fn a_viewer_a_regulation_and_a_list_with_a_filing() {
+        let mut admin = NumberAdmin::default();
+        admin.registrations.requirements = RequirementsState::Ready {
+            regulation: CountryRequirements {
+                iso_country: "DE".to_owned(),
+                number_type: "local".to_owned(),
+                end_user_type: "business".to_owned(),
+                regulation_sid: "RN".to_owned(),
+                friendly_name: "Germany".to_owned(),
+                requirements: vec![requirement("end_user", "Business", &["business_name"])],
+            },
+            purchasable: true,
+        };
+
+        let viewer = registrations_view(&admin, false);
+        assert!(!viewer.member);
+        assert_eq!(viewer.list_status, LoadStatus::Ready);
+        assert_eq!(viewer.requirements, RequirementsView::Idle);
+        assert!(viewer.filings.is_empty());
+
+        let member = registrations_view(&admin, true);
+        assert_eq!(
+            member.requirements,
+            RequirementsView::Ready {
+                eyebrow: ns::numbers_requirements_eyebrow(l()).to_owned(),
+                name: "Germany".to_owned(),
+                not_purchasable: None,
+                requirements: vec![RequirementRowView {
+                    name: "Business".to_owned(),
+                    line: format!(
+                        "{} \u{b7} {}",
+                        requirement_kind(&requirement("end_user", "Business", &["business_name"])),
+                        requirement_fields(&requirement(
+                            "end_user",
+                            "Business",
+                            &["business_name"]
+                        )),
+                    ),
+                }],
+            }
+        );
+
+        admin.registrations.list =
+            RegistrationList::Ready(district_model::NumberRegistrationsResponse {
+                success: true,
+                registrations: vec![NumberRegistration {
+                    id: "BU1".to_owned(),
+                    ..NumberRegistration::default()
+                }],
+                approved_countries: Vec::new(),
+                platform_countries: Vec::new(),
+            });
+        let view = registrations_view(&admin, true);
+        assert!(view.empty.is_none());
+        assert_eq!(
+            view.status_caption.as_deref(),
+            Some(ns::numbers_registration_status_caption(l()))
+        );
+        assert!(view.gates.is_empty(), "no approvals, no gate");
+        assert_eq!(view.filings.len(), 1);
+        assert_eq!(view.filings[0].id, "BU1");
     }
 
     #[test]

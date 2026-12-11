@@ -406,3 +406,40 @@ fn an_overview_with_no_recent_calls_says_so() {
     assert!(view.recent_calls.is_empty());
     assert!(view.recent_calls_empty.is_some_and(|text| !text.is_empty()));
 }
+
+/// Signed in with the workspace list still on its way, the overview waits:
+/// nothing read, nothing offered, and no failure.
+#[test]
+fn the_overview_waits_for_the_workspace_list() {
+    let (model, ticket) = start();
+    let session = plain(model).send(restored(
+        ticket,
+        Ok(AccessClaims {
+            user_id: "user-1".to_owned(),
+            device_id: "device-windows-1".to_owned(),
+            expires_at_secs: 4_000_000_000,
+        }),
+    ));
+    assert!(
+        session
+            .pending
+            .iter()
+            .any(|e| matches!(e, Effect::LoadWorkspaces { .. })),
+        "the workspace list is asked for and not yet answered"
+    );
+    assert_eq!(
+        overview_of(&session),
+        OverviewView {
+            status: LoadStatus::Loading,
+            workspace_name: String::new(),
+            metrics: Vec::new(),
+            recent_calls: Vec::new(),
+            recent_calls_empty: None,
+            read_only_badge: None,
+            finish_setup: None,
+            refreshing: false,
+            refresh_failure: None,
+            purchase: None,
+        }
+    );
+}
