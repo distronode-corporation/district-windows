@@ -1034,9 +1034,9 @@ def self_test():
         ok = got == want and sent_ok
         results.append(ok)
         print(("ok   " if ok else "FAIL ") + "DevCenter.call: " + name + ("" if ok else f" (got {got!r}, sent {seen})"))
-    # Each Store credential is read from its own project: the client secret from the
-    # restricted one, the tenant and client ids from the shared one. A name read from the
-    # wrong project is a 403 at release time, which nothing else here would see.
+    # Each Store credential is read from its own project: the client secret from one,
+    # the tenant and client ids from the other. A name read from the wrong project is a 403
+    # at release time, which nothing else here would see.
     asked = []
 
     def gsm_urlopen(req, timeout=None):

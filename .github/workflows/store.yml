@@ -111,8 +111,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       GCP_SA_DOMAIN: distronode-vault.iam.gserviceaccount.com
       # Where scripts/msstore/storeapi.py reads the Store API credentials: the client
-      # secret from the restricted secrets project, the tenant and client ids from
-      # distronode.
+      # secret from GSM_VAULT_PROJECT, the tenant and client ids from GSM_PROJECT.
       GSM_PROJECT: distronode
       GSM_VAULT_PROJECT: distronode-vault
       MSSTORE_TENANT_SECRET: MSSTORE_TENANT_ID

@@ -8,9 +8,9 @@ Credentials come from Secret Manager straight into memory: the projects and the
 secret names are the environment's (GSM_PROJECT, GSM_VAULT_PROJECT,
 MSSTORE_TENANT_SECRET, MSSTORE_CLIENT_ID_SECRET, MSSTORE_CLIENT_SECRET_SECRET;
 store.yml sets them), read with GSM_ACCESS_TOKEN in Actions and through `gcloud`
-elsewhere. The client secret is owner-grade and lives in the restricted secrets
-project (GSM_VAULT_PROJECT); the tenant and client ids stay in GSM_PROJECT. The
-release service account can read each name only in its own project. Nothing
+elsewhere. The client secret is read from GSM_VAULT_PROJECT, the tenant and
+client ids from GSM_PROJECT. The release service account can read each name only
+in its own project. Nothing
 here prints, logs or writes a secret value; in Actions the access token is masked as
 soon as it is known. The submission's signed URLs (fileUploadUrl, reportUrl) and its
 notesForCertification (the reviewer account) are redacted before anything is shown.
