@@ -1034,6 +1034,41 @@ def self_test():
         ok = got == want and sent_ok
         results.append(ok)
         print(("ok   " if ok else "FAIL ") + "DevCenter.call: " + name + ("" if ok else f" (got {got!r}, sent {seen})"))
+    # Each Store credential is read from its own project: the client secret from the
+    # restricted one, the tenant and client ids from the shared one. A name read from the
+    # wrong project is a 403 at release time, which nothing else here would see.
+    asked = []
+
+    def gsm_urlopen(req, timeout=None):
+        asked.append(req.full_url)
+        if "login.microsoftonline.com" in req.full_url:
+            return Answer(200, b'{"access_token": "t"}')
+        return Answer(200, json.dumps({"payload": {"data": base64.b64encode(b"v").decode()}}).encode())
+    gsm_env = {"GSM_ACCESS_TOKEN": "tok", "GSM_PROJECT": "shared-p", "GSM_VAULT_PROJECT": "vault-p",
+               "MSSTORE_TENANT_SECRET": "TENANT", "MSSTORE_CLIENT_ID_SECRET": "CLIENT_ID",
+               "MSSTORE_CLIENT_SECRET_SECRET": "CLIENT_SECRET", "GITHUB_ACTIONS": ""}
+    real_env = {k: os.environ.get(k) for k in gsm_env}
+    real = urllib.request.urlopen
+    os.environ.update(gsm_env)
+    urllib.request.urlopen = gsm_urlopen
+    try:
+        storeapi.token()
+    finally:
+        urllib.request.urlopen = real
+        for k, v in real_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    sm = "https://secretmanager.googleapis.com/v1/projects/"
+    want = [sm + "shared-p/secrets/TENANT/versions/latest:access",
+            sm + "shared-p/secrets/CLIENT_ID/versions/latest:access",
+            sm + "vault-p/secrets/CLIENT_SECRET/versions/latest:access",
+            "https://login.microsoftonline.com/v/oauth2/v2.0/token"]
+    ok = asked == want
+    results.append(ok)
+    print(("ok   " if ok else "FAIL ") + "token: each credential is read from its own project"
+          + ("" if ok else f" (asked {asked})"))
     time = real_time
     if not all(results):
         print(f"{results.count(False)} of {len(results)} cases failed", file=sys.stderr)
