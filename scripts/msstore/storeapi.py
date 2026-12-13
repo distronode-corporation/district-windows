@@ -4,10 +4,13 @@
 
 """Minimal Partner Center (devcenter v1.0) client for District AI for Windows.
 
-Credentials come from Secret Manager straight into memory: the project and the
-secret names are the environment's (GSM_PROJECT, MSSTORE_TENANT_SECRET,
-MSSTORE_CLIENT_ID_SECRET, MSSTORE_CLIENT_SECRET_SECRET; store.yml sets them),
-read with GSM_ACCESS_TOKEN in Actions and through `gcloud` elsewhere. Nothing
+Credentials come from Secret Manager straight into memory: the projects and the
+secret names are the environment's (GSM_PROJECT, GSM_VAULT_PROJECT,
+MSSTORE_TENANT_SECRET, MSSTORE_CLIENT_ID_SECRET, MSSTORE_CLIENT_SECRET_SECRET;
+store.yml sets them), read with GSM_ACCESS_TOKEN in Actions and through `gcloud`
+elsewhere. The client secret is read from GSM_VAULT_PROJECT, the tenant and
+client ids from GSM_PROJECT. The release service account can read each name only
+in its own project. Nothing
 here prints, logs or writes a secret value; in Actions the access token is masked as
 soon as it is known. The submission's signed URLs (fileUploadUrl, reportUrl) and its
 notesForCertification (the reviewer account) are redacted before anything is shown.
@@ -34,8 +37,8 @@ def env(name):
     return value
 
 
-def gsm(name):
-    project = env("GSM_PROJECT")
+def gsm(name, project_var="GSM_PROJECT"):
+    project = env(project_var)
     tok = os.environ.get("GSM_ACCESS_TOKEN")
     if tok:
         req = urllib.request.Request(
@@ -55,7 +58,7 @@ def token():
     body = urllib.parse.urlencode({
         "grant_type": "client_credentials",
         "client_id": gsm(env("MSSTORE_CLIENT_ID_SECRET")),
-        "client_secret": gsm(env("MSSTORE_CLIENT_SECRET_SECRET")),
+        "client_secret": gsm(env("MSSTORE_CLIENT_SECRET_SECRET"), "GSM_VAULT_PROJECT"),
         "scope": f"{DEVCENTER}/.default",
     }).encode()
     req = urllib.request.Request(

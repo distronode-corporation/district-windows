@@ -92,9 +92,11 @@ jobs:
 
   store:
     needs: main-only
-    # `msstore`: branch main only, and every run waits for a maintainer's review. The
-    # workload identity binding admits only this workflow on main in this environment.
-    environment: msstore
+    # `release`: every run waits for a maintainer's review, and its branch policy admits
+    # main (and v* tags, which the main-only job above already refuses here). The
+    # workload identity provider admits only this environment, and only this repository
+    # may use the service account.
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -107,9 +109,11 @@ jobs:
       REF: ${{ inputs.ref }}
       MODE: ${{ inputs.mode }}
       GH_REPO: ${{ github.repository }}
-      GCP_SA_DOMAIN: distronode.iam.gserviceaccount.com
-      # Where scripts/msstore/storeapi.py reads the Store API credentials.
+      GCP_SA_DOMAIN: distronode-vault.iam.gserviceaccount.com
+      # Where scripts/msstore/storeapi.py reads the Store API credentials: the client
+      # secret from GSM_VAULT_PROJECT, the tenant and client ids from GSM_PROJECT.
       GSM_PROJECT: distronode
+      GSM_VAULT_PROJECT: distronode-vault
       MSSTORE_TENANT_SECRET: MSSTORE_TENANT_ID
       MSSTORE_CLIENT_ID_SECRET: MSSTORE_CLIENT_ID
       MSSTORE_CLIENT_SECRET_SECRET: MSSTORE_CLIENT_SECRET
@@ -169,10 +173,10 @@ jobs:
         id: gcp
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          workload_identity_provider: projects/409911651910/locations/global/workloadIdentityPools/github-pool/providers/github-actions
+          workload_identity_provider: projects/808398126859/locations/global/workloadIdentityPools/github-release/providers/github-actions
           # The domain is an env value so the public-hygiene scan's email rule
           # (scripts/check-public-hygiene.py) does not read this as an address.
-          service_account: gh-windows-msstore@${{ env.GCP_SA_DOMAIN }}
+          service_account: vault-windows-msstore@${{ env.GCP_SA_DOMAIN }}
           token_format: access_token
           create_credentials_file: false
 
