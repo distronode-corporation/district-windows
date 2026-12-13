@@ -1041,7 +1041,7 @@ def self_test():
 
     def gsm_urlopen(req, timeout=None):
         asked.append(req.full_url)
-        if "login.microsoftonline.com" in req.full_url:
+        if urllib.parse.urlsplit(req.full_url).hostname == "login.microsoftonline.com":
             return Answer(200, b'{"access_token": "t"}')
         return Answer(200, json.dumps({"payload": {"data": base64.b64encode(b"v").decode()}}).encode())
     gsm_env = {"GSM_ACCESS_TOKEN": "tok", "GSM_PROJECT": "shared-p", "GSM_VAULT_PROJECT": "vault-p",
