@@ -414,10 +414,10 @@ The rules CI enforces, so a pull request that breaks one fails:
 
 Rust dependencies are locked in `Cargo.lock` (CI builds with `--locked`); NuGet versions are set
 centrally in `Directory.Packages.props` and locked per project in `packages.lock.json`.
-Dependabot proposes Cargo, NuGet and GitHub Actions updates weekly, once a release is 7 days old.
-On every pull request cargo-deny checks advisories, licences and sources against `deny.toml`, and
-GitHub's dependency review runs. Choosing, pinning and tracking a dependency follows the
-organization's
+Dependabot proposes Cargo, NuGet and GitHub Actions updates weekly, once a release is 7 days old
+(a security update comes as soon as its advisory lands). On every pull request cargo-deny checks
+advisories, licences and sources against `deny.toml`, and GitHub's dependency review runs.
+Choosing, pinning and tracking a dependency follows the organization's
 [dependency policy](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#dependencies).
 
 ## Commits and pull requests
@@ -429,12 +429,15 @@ Unless you say otherwise, a contribution you submit is licensed under the Apache
 2.0, as section 5 of the [LICENSE](LICENSE) says.
 
 Every commit carries a [Developer Certificate of Origin](https://developercertificate.org/)
-sign-off: a `Signed-off-by:` line naming the commit's author, which `git commit -s` adds. It
-certifies that you wrote the change, or otherwise have the right to submit it under the project's
-licence. The `dco` check fails a pull request with a commit that lacks one; add it with
-`git commit --amend --no-edit -s` for the last commit, or `git rebase --signoff origin/main` for
-several, then `git push --force-with-lease`. Dependabot's commits in its own pull requests are
-exempt. The organization's
+sign-off: a `Signed-off-by:` line naming the commit's author, which `git commit -s` adds from
+your git `user.name` and `user.email`, so those must be the commit author's; a commit someone
+else wrote needs their sign-off, not yours. It certifies that you wrote the change, or otherwise
+have the right to submit it under the project's licence. The `dco` check fails a pull request
+with a commit that lacks one; add it with `git commit --amend --no-edit -s` for the last commit,
+or, on a branch with no merge commits, `git rebase --signoff origin/main` for several (a rebase
+drops merge commits, and any change made inside one), then `git push --force-with-lease`.
+Dependabot's commits in its own pull requests are exempt, and so is a merge commit that only
+joins its parents, as GitHub's "Update branch" makes. The organization's
 [CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
 has the details.
 
