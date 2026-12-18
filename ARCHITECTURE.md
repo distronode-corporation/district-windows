@@ -52,3 +52,32 @@ nullable on, analyzers at `latest-recommended`, `Deterministic`, and
 `ContinuousIntegrationBuild` when `CI=true`. `Directory.Packages.props` pins
 every package version centrally, and each project restores from its committed
 `packages.lock.json` in locked mode.
+
+## External interfaces
+
+Everything the app exchanges with anything outside its own process, and where each is
+defined. The service-facing ones come from District AI core for Rust, whose ARCHITECTURE.md
+("External interfaces") describes them: the District AI HTTP API at
+`https://www.distronode.com`, the live telemetry WebSocket, sign-in through the browser, the
+LiveKit call media and the crash reports, which are off until the user allows them. The FFI
+between `DistrictAI.Core` and `crates/district-ffi` (UniFFI bindings over a C ABI) is inside
+the process, not an external interface.
+
+- **Protocol activation**: the `districtai` protocol (`windows.protocol` in
+  `src/DistrictAI/Package.appxmanifest`, and in `Package.GitHub.appxmanifest` for the GitHub
+  build), for `districtai://auth` (the browser sign-in's return) and `districtai://handoff`.
+- **One process per user** (`Program.cs`): a second launch (the protocol link, the Start
+  menu, a notification's button) hands its activation to the first through the Windows App
+  SDK's `AppInstance` redirection and exits.
+- **Notifications**: Windows app notifications, activated through the COM server the
+  manifest declares (`windows.toastNotificationActivation`); a notification's arguments carry
+  ids only.
+- **Push** (the Microsoft Store build): Windows push notifications (WNS), whose channel URI is
+  registered with the service so a call can ring and a message notify while the app is
+  closed (`Platform/WnsPush.cs`, `crates/district-ffi/src/push.rs`). A push carries ids
+  only.
+- **Start at login**: the `DistrictAIStartup` startup task, off until the user turns it on.
+- **Credentials and files**: the refresh token in Windows Credential Manager
+  (`crates/district-ffi/src/store/windows.rs`), and `district-host`'s settings, device id and
+  refresh marker in the package's `LocalState` folder.
+- **Devices**: the microphone (`DeviceCapability`), for calls.
