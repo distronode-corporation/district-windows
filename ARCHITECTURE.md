@@ -83,7 +83,8 @@ the process, not an external interface.
 - **Devices**: the microphone (`DeviceCapability`), for calls.
 - **Checkout** (`Platform/Checkout/CheckoutHost.cs`): the service's checkout and billing
   pages, run by Stripe, in a WebView2 window with a fresh, empty profile of its own that is
-  deleted afterwards; any other page opens in the user's browser.
+  deleted afterwards (a profile a crash left behind is deleted when the next checkout opens);
+  any other page opens in the user's browser.
 - **Files and the clipboard**: the Windows file chooser (`Platform/FilePicker.cs`) for an
   attachment or a logo, reading only the files picked; and the clipboard
   (`Platform/ClipboardService.cs`) when the user copies a link, an id or a secret, a secret
