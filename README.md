@@ -7,6 +7,7 @@
 # District AI for Windows
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15875/badge)](https://www.bestpractices.dev/projects/15875)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/15875/baseline)](https://www.bestpractices.dev/projects/15875)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/distronode-corporation/district-windows/badge)](https://scorecard.dev/viewer/?uri=github.com/distronode-corporation/district-windows)
 [![Latest release](https://img.shields.io/github/v/release/distronode-corporation/district-windows?label=release)](https://github.com/distronode-corporation/district-windows/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/github/license/distronode-corporation/district-windows)](LICENSE)
