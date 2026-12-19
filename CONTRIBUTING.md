@@ -438,13 +438,17 @@ check fails a pull request with a commit that lacks one; to fix your own commits
 `user.name` and `user.email` to yours and run
 `git commit --amend --no-edit --allow-empty -s --reset-author` for the last commit, when it is
 the only one without a sign-off, or, when every commit on the branch is yours and none is a
-merge, fix them all, where `<base>` is the base commit the failed check prints: run
-`git fetch https://github.com/distronode-corporation/district-windows.git <base>` (with
-`--unshallow` after `fetch` if your clone is shallow), then
+merge, fix them all, where `<base>` is the base commit the failed check prints: run,
+if your clone is shallow (`git rev-parse --is-shallow-repository` prints `true`),
+`git fetch --unshallow <fork-url> <branch>` with your fork's URL and the pull request's branch,
+and go on only once the check above prints `false` (unshallowing from this repository cannot
+fetch commits that exist only in your fork), then
+`git fetch https://github.com/distronode-corporation/district-windows.git <base>`, then
 `git rebase --reapply-cherry-picks --empty=keep --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
 (it keeps a commit even when its patch is already upstream, resets the author of every commit
 it replays, and drops merge commits with any change made inside one), then
-`git push --force-with-lease`. Dependabot's commits in its own
+`git push --force-with-lease <remote> <branch>`, where `<remote>` is your fork's remote.
+Dependabot's commits in its own
 pull requests are exempt, and so is a merge commit that only joins its parents, as GitHub's
 "Update branch" makes. The organization's
 [CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
