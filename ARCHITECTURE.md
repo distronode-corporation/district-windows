@@ -52,3 +52,45 @@ nullable on, analyzers at `latest-recommended`, `Deterministic`, and
 `ContinuousIntegrationBuild` when `CI=true`. `Directory.Packages.props` pins
 every package version centrally, and each project restores from its committed
 `packages.lock.json` in locked mode.
+
+## External interfaces
+
+Everything the app exchanges with anything outside its own process, and where each is
+defined. The service-facing ones come from District AI core for Rust, whose ARCHITECTURE.md
+("External interfaces") describes them: the District AI HTTP API at
+`https://www.distronode.com`, the live telemetry WebSocket, sign-in through the browser, the
+LiveKit call media and the crash reports, which are off until the user allows them. The FFI
+between `DistrictAI.Core` and `crates/district-ffi` (UniFFI bindings over a C ABI) is inside
+the process, not an external interface.
+
+- **Protocol activation**: the `districtai` protocol (`windows.protocol` in
+  `src/DistrictAI/Package.appxmanifest`, and in `Package.GitHub.appxmanifest` for the GitHub
+  build), for `districtai://auth` (the browser sign-in's return) and `districtai://handoff`.
+- **One process per package and user** (`Program.cs`): a second launch (the protocol link, the Start
+  menu, a notification's button) hands its activation to the first through the Windows App
+  SDK's `AppInstance` redirection and exits.
+- **Notifications**: Windows app notifications, activated through the COM server the
+  manifest declares (`windows.toastNotificationActivation`); a notification's arguments carry
+  ids only.
+- **Push** (the Microsoft Store build): Windows push notifications (WNS), whose channel URI is
+  registered with the service so a call can ring and a message notify while the app is
+  closed (`Platform/WnsPush.cs`, `crates/district-ffi/src/push.rs`). A push carries its event
+  type, ids and, for a cancelled ring, the reason; never a caller or message content.
+- **Start at login**: the `DistrictAIStartup` startup task, off until the user turns it on.
+- **Credentials and files**: the refresh token in Windows Credential Manager
+  (`crates/district-ffi/src/store/windows.rs`), and `district-host`'s settings, device id and
+  refresh marker in the package's `LocalState` folder.
+- **Devices**: the microphone (`DeviceCapability`), for calls.
+- **Checkout** (`Platform/Checkout/CheckoutHost.cs`): the service's checkout and billing
+  pages, run by Stripe, in a WebView2 window with a fresh, empty profile of its own that is
+  deleted afterwards when nothing holds it any more (a profile still held, or left behind by a
+  crash, is tried again when the next checkout opens); any other page opens in the user's
+  browser.
+- **Files and the clipboard**: the Windows file chooser (`Platform/FilePicker.cs`) for an
+  attachment or a logo, reading only the files picked; and the clipboard
+  (`Platform/ClipboardService.cs`) when the user copies a link, an id or a secret, a secret
+  kept out of the clipboard's history and cloud sync.
+- **Crash reports from the .NET side** (`Platform/CrashReporter.cs`): the Sentry .NET SDK,
+  for unhandled .NET exceptions, set up only when the core's `district-crash`
+  (`crates/district-ffi/src/crash.rs`) accepted the same DSN with the user's consent, so it
+  is off until the user allows crash reports.
