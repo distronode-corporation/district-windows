@@ -11,6 +11,12 @@ Include what you found, how to reproduce it, and what you think the impact is. W
 acknowledge the report, keep you informed while we fix it, and credit you in the advisory
 unless you would rather we did not.
 
+Expect an acknowledgement within 2 working days, an assessment (whether it is in scope, how
+bad it is, and which versions it affects) within 7 days, and for a confirmed vulnerability a
+fix or a mitigation within 30 days of the report, in a new release. There is no paid bug
+bounty. The whole process, from report to advisory, is in the organization's
+[GOVERNANCE.md](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#vulnerability-response).
+
 A vulnerability in the District AI service itself (rather than in this app) is welcome
 through the same channels; we will route it.
 
