@@ -447,7 +447,9 @@ fetch commits that exist only in your fork), then
 `git rebase --reapply-cherry-picks --empty=keep --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
 (it keeps a commit even when its patch is already upstream, resets the author of every commit
 it replays, and drops merge commits with any change made inside one), then
-`git push --force-with-lease <remote> <branch>`, where `<remote>` is your fork's remote.
+`git push --force-with-lease=<branch>:<head> <remote> HEAD:<branch>`, where `<remote>` is your
+fork's remote and `<head>` the head commit the failed check prints, so the push replaces only
+that commit whatever your local branch is called.
 Dependabot's commits in its own
 pull requests are exempt, and so is a merge commit that only joins its parents, as GitHub's
 "Update branch" makes. The organization's
