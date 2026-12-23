@@ -27,7 +27,8 @@
 //! under the app's own bearer and notified. A push that arrives before the
 //! session is ready waits for it, for as long as it can still mean something
 //! ([`PushMessage::shelf_life`]); a ring's end that arrives while its ring is
-//! still waiting takes the ring away with it ([`PushMessage::waiting`]).
+//! still waiting takes the ring away with it, and a message never displaces a
+//! call ([`WaitingPushes`]).
 //!
 //! Until Microsoft maps the package to the WNS app, asking for a channel
 //! fails; the app then works exactly as it does without push.
@@ -141,19 +142,15 @@ impl PushMessage {
         matches!(self, Self::IncomingCall { .. })
     }
 
-    /// The push left waiting for the session once `push` arrives, beside
-    /// `pending`, the one already waiting (one waits at a time). A ring's end
-    /// never displaces another push: while one waits nothing can be ringing
-    /// here, so the end means something only for the ring waiting, which it
-    /// takes away when it is for the same call, so that a call answered
-    /// elsewhere before the app was ready never rings. Windows does not keep
-    /// pushes in order, so a ring that arrives after its own end does not
-    /// replace it either, and never rings.
-    pub(crate) fn waiting(
-        pending: Option<(PushMessage, Instant)>,
-        push: PushMessage,
-        now: Instant,
-    ) -> Option<(PushMessage, Instant)> {
+    /// The call push left waiting for the session once `push`, a ring or a
+    /// ring's end, arrives beside `pending`, the one already waiting (one call
+    /// waits at a time). A ring's end never displaces another call's ring:
+    /// while one waits nothing can be ringing here, so the end means something
+    /// only for the ring waiting, which it takes away when it is for the same
+    /// call, so that a call answered elsewhere before the app was ready never
+    /// rings. Windows does not keep pushes in order, so a ring that arrives
+    /// after its own end does not replace it either, and never rings.
+    fn waiting(pending: Option<Waiting>, push: PushMessage, now: Instant) -> Option<Waiting> {
         match (pending, push) {
             (
                 Some((
@@ -235,6 +232,46 @@ impl PushMessage {
                 timestamp: String::new(),
             }),
         }
+    }
+}
+
+/// A push waiting for the session, and when it arrived.
+type Waiting = (PushMessage, Instant);
+
+/// The pushes waiting for the session: one about a call and one message, each
+/// with its own arrival, so that neither displaces the other. The latest of
+/// each kind waits; an earlier message is in the inbox anyway.
+#[derive(Debug, Default)]
+pub(crate) struct WaitingPushes {
+    call: Option<Waiting>,
+    message: Option<Waiting>,
+}
+
+impl WaitingPushes {
+    /// Keeps `push`, which arrived at `now`, for the session.
+    pub(crate) fn add(&mut self, push: PushMessage, now: Instant) {
+        if push.call_id().is_some() {
+            self.call = PushMessage::waiting(self.call.take(), push, now);
+        } else {
+            self.message = Some((push, now));
+        }
+    }
+
+    /// Takes out the pushes that `ready` lets through, the call first, and
+    /// drops those past their shelf life at `now`; the rest go on waiting.
+    pub(crate) fn take_ready(
+        &mut self,
+        now: Instant,
+        ready: impl Fn(&PushMessage) -> bool,
+    ) -> Vec<PushMessage> {
+        let mut taken = Vec::new();
+        for slot in [&mut self.call, &mut self.message] {
+            slot.take_if(|(push, arrived)| {
+                now.saturating_duration_since(*arrived) > push.shelf_life()
+            });
+            taken.extend(slot.take_if(|(push, _)| ready(push)).map(|(push, _)| push));
+        }
+        taken
     }
 }
 
@@ -461,14 +498,10 @@ mod tests {
             PushMessage::waiting(Some((ring("call-1"), then)), end("call-1"), now),
             None
         );
-        // Another call's ring, or a message, stays, as it arrived.
+        // Another call's ring stays, as it arrived.
         assert_eq!(
             PushMessage::waiting(Some((ring("call-2"), then)), end("call-1"), now),
             Some((ring("call-2"), then))
-        );
-        assert_eq!(
-            PushMessage::waiting(Some((message.clone(), then)), end("call-1"), now),
-            Some((message.clone(), then))
         );
         // Nothing waiting: it waits, as any push does.
         assert_eq!(
@@ -485,12 +518,59 @@ mod tests {
             PushMessage::waiting(Some((end("call-1"), then)), ring("call-2"), now),
             Some((ring("call-2"), now))
         );
-        // Any other push replaces what waited, as before.
-        assert_eq!(
-            PushMessage::waiting(Some((ring("call-1"), then)), message.clone(), now),
-            Some((message.clone(), now))
-        );
         assert_eq!(message.call_id(), None);
+    }
+
+    /// A call and a message wait side by side, in whichever order they came,
+    /// and each goes when it is ready or drops at the end of its own shelf
+    /// life.
+    #[test]
+    fn a_call_and_a_message_wait_side_by_side() {
+        let ring = PushMessage::IncomingCall {
+            call_id: "call-1".to_owned(),
+            workspace_id: "ws-1".to_owned(),
+        };
+        let message = |id: &str| PushMessage::Message {
+            message_id: id.to_owned(),
+            workspace_id: "ws-1".to_owned(),
+        };
+        let then = Instant::now();
+        for pushes in [
+            [ring.clone(), message("msg-1")],
+            [message("msg-1"), ring.clone()],
+        ] {
+            let mut waiting = WaitingPushes::default();
+            for push in pushes {
+                waiting.add(push, then);
+            }
+            assert_eq!(waiting.take_ready(then, |_| false), []);
+            assert_eq!(
+                waiting.take_ready(then, |_| true),
+                [ring.clone(), message("msg-1")]
+            );
+            assert_eq!(waiting.take_ready(then, |_| true), []);
+        }
+
+        // The message goes while the ring still waits for its setting, and
+        // the latest message is the one kept.
+        let mut waiting = WaitingPushes::default();
+        waiting.add(ring.clone(), then);
+        waiting.add(message("msg-1"), then);
+        waiting.add(message("msg-2"), then);
+        assert_eq!(
+            waiting.take_ready(then, |push| !push.needs_ring_setting()),
+            [message("msg-2")]
+        );
+        assert_eq!(
+            waiting.take_ready(then, |_| true),
+            std::slice::from_ref(&ring)
+        );
+
+        // A ring past its window goes, and the message beside it stays.
+        waiting.add(ring, then);
+        waiting.add(message("msg-3"), then);
+        let late = then + RING_DEADLINE + Duration::from_secs(1);
+        assert_eq!(waiting.take_ready(late, |_| true), [message("msg-3")]);
     }
 
     #[test]

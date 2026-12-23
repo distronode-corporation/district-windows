@@ -72,6 +72,13 @@ detail moves under them once 3.5.0 is out.
 - district-core-rust 13.0.0: two-step verification and the account's deletion, and their
   words in English and Canadian French.
 
+### Fixed
+
+- A message that arrives while the app is still signing in no longer throws away a call
+  that rang just before it. Only the last push was kept, so the call never showed. A
+  waiting call and a waiting message are now kept side by side, and the call is shown
+  first.
+
 ## [3.5.0] - 2026-11-20
 
 District AI 3.5.0 brings two-step verification and deleting your account to Windows,
