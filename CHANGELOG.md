@@ -78,8 +78,8 @@ detail moves under them once 3.5.0 is out.
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown
   first.
-- The call bar shows a call of an hour or more as `1:01:06`, as the call's own page does,
-  and no longer as `61:06`.
+- The call bar shows a call of an hour or more as `1:01:06`, as the bar itself does once
+  the call has ended, and no longer as `61:06`.
 - The navigation pane keeps its entries when others join or leave. It made them all again
   when the Workspace group appeared shortly after the start. A press on Overview, Inbox or
   Account at that moment, or the keyboard focus, could have been lost.
