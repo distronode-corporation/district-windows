@@ -81,8 +81,8 @@ detail moves under them once 3.5.0 is out.
 - The call bar shows a call of an hour or more as `1:01:06`, as the call's own page does,
   and no longer as `61:06`.
 - The navigation pane keeps its entries when others join or leave. It made them all again
-  when the Workspace group appeared shortly after the start, so the keyboard focus was
-  lost and a press on Overview, Inbox or Account at that moment could be too.
+  when the Workspace group appeared shortly after the start. A press on Overview, Inbox or
+  Account at that moment, or the keyboard focus, could have been lost.
 
 ## [3.5.0] - 2026-11-20
 

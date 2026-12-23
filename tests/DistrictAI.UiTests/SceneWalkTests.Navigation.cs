@@ -14,26 +14,37 @@ namespace DistrictAI.UiTests;
 public sealed partial class SceneWalkTests
 {
     /// <summary>
-    /// An entry shown from the start is still the same control once the
-    /// Workspace group has joined, so one press that was meant for it before
-    /// opens its page after. Pressed once, never again.
+    /// The scene whose workspaces load only once the two-step verification
+    /// screen has been opened (scripted.rs, Scene::LateWorkspaces).
+    /// </summary>
+    public const string LateWorkspacesArgument = "--district-scripted-scene=signed-in-late-workspaces";
+
+    /// <summary>
+    /// The entries shown from the start are still the same controls once the
+    /// Workspace group has joined them, so a press meant for one before opens
+    /// its page after. Each is pressed once, never again.
     /// </summary>
     [Theory]
     [InlineData("en")]
     [InlineData("fr")]
-    public void AnEntryShownWhileTheWorkspacesLoadStillOpensItsPage(string language)
+    public void AnEntryShownBeforeTheWorkspacesLoadStillOpensItsPage(string language)
     {
         RequireScriptedPackage();
-        using var app = InstalledApp.Launch(Arguments(SceneArgument, language));
-        var early = app.FindById("NavAccount", _startTimeout);
-        // The race is the app's: on a fast start the group may be there already.
-        var joinedLater = app.TryFindById("NavHq", onScreen: false) is null;
-        InstalledApp.Log($"Account found {(joinedLater ? "before" : "after")} the Workspace group joined");
-        _ = Heading(app, WorkspaceName, _startTimeout);
+        using var app = InstalledApp.Launch(Arguments(LateWorkspacesArgument, language));
+        var account = app.FindById("NavAccount", _startTimeout);
+        var overview = app.FindById("NavOverview", PageTimeout);
+        Assert.Null(app.TryFindById("NavHq", onScreen: false));
 
-        var now = app.FindById("NavAccount", PageTimeout);
-        Assert.Equal(early.Properties.RuntimeId.Value, now.Properties.RuntimeId.Value);
-        Activate(early);
+        // Two-step verification lets the workspaces load.
+        Activate(account);
+        Press(app.FindById("TwoStepButton", PageTimeout, onScreen: false));
+        _ = app.FindById("NavHq", PageTimeout, onScreen: false);
+
+        Assert.Equal(account.Properties.RuntimeId.Value, app.FindById("NavAccount", PageTimeout).Properties.RuntimeId.Value);
+        Assert.Equal(overview.Properties.RuntimeId.Value, app.FindById("NavOverview", PageTimeout).Properties.RuntimeId.Value);
+        Activate(overview);
+        _ = Heading(app, WorkspaceName, PageTimeout);
+        Activate(account);
         _ = app.FindById("TwoStepButton", PageTimeout, onScreen: false);
         Assert.Null(Failure(app));
     }
