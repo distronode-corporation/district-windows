@@ -212,7 +212,8 @@ public sealed partial class CallBarViewModel : ObservableObject
 
     /// <summary>
     /// How long a call answered <paramref name="elapsed"/> ago has lasted, as
-    /// the core writes it: <c>mm:ss</c>, the minutes running past 59.
+    /// the core writes it (district-core's <c>format_call_duration</c>):
+    /// <c>mm:ss</c> under an hour, then <c>h:mm:ss</c>.
     /// </summary>
     internal static string FormatDuration(TimeSpan elapsed)
     {
@@ -222,7 +223,10 @@ public sealed partial class CallBarViewModel : ObservableObject
         {
             elapsed = TimeSpan.Zero;
         }
-        return string.Create(CultureInfo.InvariantCulture, $"{(long)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}");
+        var hours = (long)elapsed.TotalHours;
+        return hours > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{hours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
+            : string.Create(CultureInfo.InvariantCulture, $"{elapsed.Minutes:00}:{elapsed.Seconds:00}");
     }
 
     /// <summary>An ISO 8601 instant from the core, or null for none or one that does not parse.</summary>

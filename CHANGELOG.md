@@ -78,6 +78,8 @@ detail moves under them once 3.5.0 is out.
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown
   first.
+- The call bar shows a call of an hour or more as `1:01:06`, as the call's own page does,
+  and no longer as `61:06`.
 
 ## [3.5.0] - 2026-11-20
 
