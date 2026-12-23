@@ -123,4 +123,34 @@ internal static class Display
             target.RemoveAt(target.Count - 1);
         }
     }
+
+    /// <summary>
+    /// Makes <paramref name="target"/> hold the items of
+    /// <paramref name="source"/> (each at most once) in that order, by taking
+    /// out and putting in only the ones that come or go. An item both hold in
+    /// the same order is never taken out, so a control stays the same control,
+    /// on the screen and to a press on its way to it.
+    /// </summary>
+    internal static void Arrange<T>(IList<T> target, IReadOnlyList<T> source)
+    {
+        for (var i = target.Count - 1; i >= 0; i--)
+        {
+            if (!source.Contains(target[i]))
+            {
+                target.RemoveAt(i);
+            }
+        }
+        for (var i = 0; i < source.Count; i++)
+        {
+            if (i < target.Count && EqualityComparer<T>.Default.Equals(target[i], source[i]))
+            {
+                continue;
+            }
+            if (target.IndexOf(source[i]) is var at and >= 0)
+            {
+                target.RemoveAt(at);
+            }
+            target.Insert(i, source[i]);
+        }
+    }
 }
