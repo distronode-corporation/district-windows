@@ -26,8 +26,8 @@
 //! stops (the ringtone, the banner's Answer and the toast), a message is read
 //! under the app's own bearer and notified. A push that arrives before the
 //! session is ready waits for it, for as long as it can still mean something
-//! ([`PushMessage::shelf_life`]); a ring's end that arrives while its ring is
-//! still waiting takes the ring away with it, and a message never displaces a
+//! ([`PushMessage::shelf_life`]). Every call's ring waits for itself, a ring's
+//! end takes the ring of its own call away, and a message never displaces a
 //! call ([`WaitingPushes`]).
 //!
 //! Until Microsoft maps the package to the WNS app, asking for a channel
@@ -53,6 +53,11 @@ const CHANNEL_DOMAIN: &str = "notify.windows.com";
 /// How long a message push waits for the session: a notification about a
 /// message older than this is noise, and the inbox shows it anyway.
 const MESSAGE_SHELF_LIFE: Duration = Duration::from_secs(120);
+
+/// How many pushes about calls wait, and how many ended calls are remembered,
+/// at most; the oldest goes first. More than one member is expected to be rung
+/// for within [`RING_DEADLINE`].
+const CALLS_KEPT: usize = 32;
 
 /// What a push says happened. Ids only.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -142,34 +147,6 @@ impl PushMessage {
         matches!(self, Self::IncomingCall { .. })
     }
 
-    /// The call push left waiting for the session once `push`, a ring or a
-    /// ring's end, arrives beside `pending`, the one already waiting (one call
-    /// waits at a time). A ring's end never displaces another call's ring:
-    /// while one waits nothing can be ringing here, so the end means something
-    /// only for the ring waiting, which it takes away when it is for the same
-    /// call, so that a call answered elsewhere before the app was ready never
-    /// rings. Windows does not keep pushes in order, so a ring that arrives
-    /// after its own end does not replace it either, and never rings.
-    fn waiting(pending: Option<Waiting>, push: PushMessage, now: Instant) -> Option<Waiting> {
-        match (pending, push) {
-            (
-                Some((
-                    Self::IncomingCall {
-                        call_id: ringing, ..
-                    },
-                    _,
-                )),
-                Self::RingCancelled { call_id, .. },
-            ) if ringing == call_id => None,
-            (Some(pending), Self::RingCancelled { .. }) => Some(pending),
-            (
-                Some((ended @ Self::RingCancelled { .. }, arrived)),
-                Self::IncomingCall { call_id, .. },
-            ) if ended.call_id() == Some(call_id.as_str()) => Some((ended, arrived)),
-            (_, push) => Some((push, now)),
-        }
-    }
-
     /// The call it is about, or `None` for a message.
     fn call_id(&self) -> Option<&str> {
         match self {
@@ -238,41 +215,107 @@ impl PushMessage {
 /// A push waiting for the session, and when it arrived.
 type Waiting = (PushMessage, Instant);
 
-/// The pushes waiting for the session: one about a call and one message, each
-/// with its own arrival, so that neither displaces the other. The latest of
-/// each kind waits; an earlier message is in the inbox anyway.
+/// The pushes waiting for the session: one for each call, in the order they
+/// arrived, and one message, so that neither kind displaces the other. The
+/// latest message waits; an earlier one is in the inbox anyway.
+///
+/// The calls that ended are remembered beside them: Windows does not keep
+/// pushes in order, so a ring can arrive after its own end, or again.
 #[derive(Debug, Default)]
 pub(crate) struct WaitingPushes {
-    call: Option<Waiting>,
+    calls: Vec<Waiting>,
     message: Option<Waiting>,
+    /// The calls whose ring ended, and when that was heard.
+    ended: Vec<(String, Instant)>,
 }
 
 impl WaitingPushes {
-    /// Keeps `push`, which arrived at `now`, for the session.
+    /// Keeps `push`, which arrived at `now`, for the session. A ring for a call
+    /// that ended within the last [`RING_DEADLINE`] is not kept, and one pushed
+    /// again while it waits keeps its place and its time.
     pub(crate) fn add(&mut self, push: PushMessage, now: Instant) {
-        if push.call_id().is_some() {
-            self.call = PushMessage::waiting(self.call.take(), push, now);
-        } else {
+        let Some(call_id) = push.call_id().map(str::to_owned) else {
             self.message = Some((push, now));
+            return;
+        };
+        if matches!(push, PushMessage::RingCancelled { .. }) {
+            self.call_ended(&call_id, now);
+        } else if self.has_ended(&call_id, now) || self.ring_waits(&call_id, now) {
+            return;
+        }
+        self.drop_call(&call_id);
+        keep(&mut self.calls, push, now);
+    }
+
+    /// Reads `update`, which came over the live connection at `now`: a ring's
+    /// end, or the call's, ends the ring push waiting for that call as a pushed
+    /// end does. The model gets the event itself.
+    pub(crate) fn heard_live(&mut self, update: &LiveUpdate, now: Instant) {
+        if let LiveUpdate::Event(envelope) = update
+            && matches!(
+                envelope.event_type,
+                TelemetryEventType::CallRingCancelled | TelemetryEventType::CallEnded
+            )
+        {
+            self.call_ended(&envelope.call_id, now);
+            self.drop_call(&envelope.call_id);
         }
     }
 
-    /// Takes out the pushes that `ready` lets through, the call first, and
-    /// drops those past their shelf life at `now`; the rest go on waiting.
+    /// Remembers that the call's ring ended.
+    fn call_ended(&mut self, call_id: &str, now: Instant) {
+        self.ended.retain(|(ended, _)| ended != call_id);
+        keep(&mut self.ended, call_id.to_owned(), now);
+    }
+
+    fn has_ended(&self, call_id: &str, now: Instant) -> bool {
+        self.ended.iter().any(|(ended, heard)| {
+            ended == call_id && now.saturating_duration_since(*heard) <= RING_DEADLINE
+        })
+    }
+
+    /// Whether a ring for the call waits and is not past its shelf life.
+    fn ring_waits(&self, call_id: &str, now: Instant) -> bool {
+        self.calls.iter().any(|(push, arrived)| {
+            push.needs_ring_setting()
+                && push.call_id() == Some(call_id)
+                && now.saturating_duration_since(*arrived) <= push.shelf_life()
+        })
+    }
+
+    /// Drops what waits about the call.
+    fn drop_call(&mut self, call_id: &str) {
+        self.calls
+            .retain(|(push, _)| push.call_id() != Some(call_id));
+    }
+
+    /// Takes out the pushes that `ready` lets through, the calls first, and
+    /// drops those past their shelf life at `now`; the rest go on waiting. Of
+    /// two rings the core rings the first it is handed and refuses the other,
+    /// so they go in the order they arrived, as over the live connection.
     pub(crate) fn take_ready(
         &mut self,
         now: Instant,
         ready: impl Fn(&PushMessage) -> bool,
     ) -> Vec<PushMessage> {
         let mut taken = Vec::new();
-        for slot in [&mut self.call, &mut self.message] {
-            slot.take_if(|(push, arrived)| {
-                now.saturating_duration_since(*arrived) > push.shelf_life()
-            });
-            taken.extend(slot.take_if(|(push, _)| ready(push)).map(|(push, _)| push));
-        }
+        let mut goes = |(push, arrived): &Waiting| {
+            let stale = now.saturating_duration_since(*arrived) > push.shelf_life();
+            let ready = !stale && ready(push);
+            taken.extend(ready.then(|| push.clone()));
+            stale || ready
+        };
+        self.calls.retain(|waiting| !goes(waiting));
+        self.message.take_if(|waiting| goes(waiting));
         taken
     }
+}
+
+/// Adds `item`, which arrived at `now`, and drops the oldest past
+/// [`CALLS_KEPT`].
+fn keep<T>(kept: &mut Vec<(T, Instant)>, item: T, now: Instant) {
+    kept.push((item, now));
+    kept.drain(..kept.len().saturating_sub(CALLS_KEPT));
 }
 
 /// Whether `uri` is a WNS channel: https, on `notify.windows.com` or under it.
@@ -473,52 +516,109 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_rings_end_takes_its_waiting_ring_away_and_displaces_nothing_else() {
-        let ring = |call_id: &str| PushMessage::IncomingCall {
+    fn ring(call_id: &str) -> PushMessage {
+        PushMessage::IncomingCall {
             call_id: call_id.to_owned(),
             workspace_id: "ws-1".to_owned(),
-        };
-        let end = |call_id: &str| PushMessage::RingCancelled {
+        }
+    }
+
+    fn end(call_id: &str) -> PushMessage {
+        PushMessage::RingCancelled {
             call_id: call_id.to_owned(),
             workspace_id: "ws-1".to_owned(),
             reason: "answered".to_owned(),
-        };
-        let message = PushMessage::Message {
-            message_id: "msg-1".to_owned(),
-            workspace_id: "ws-1".to_owned(),
-        };
-        let then = Instant::now();
-        let now = then + Duration::from_secs(1);
-        assert!(ring("call-1").needs_ring_setting());
-        assert!(!message.needs_ring_setting());
+        }
+    }
 
-        // The ring it ends goes with it.
-        assert_eq!(
-            PushMessage::waiting(Some((ring("call-1"), then)), end("call-1"), now),
-            None
-        );
-        // Another call's ring stays, as it arrived.
-        assert_eq!(
-            PushMessage::waiting(Some((ring("call-2"), then)), end("call-1"), now),
-            Some((ring("call-2"), then))
-        );
-        // Nothing waiting: it waits, as any push does.
-        assert_eq!(
-            PushMessage::waiting(None, end("call-1"), now),
-            Some((end("call-1"), now))
-        );
-        // A ring that arrives after its own end does not ring; another
-        // call's ring replaces the end, which meant nothing for it.
-        assert_eq!(
-            PushMessage::waiting(Some((end("call-1"), then)), ring("call-1"), now),
-            Some((end("call-1"), then))
-        );
-        assert_eq!(
-            PushMessage::waiting(Some((end("call-1"), then)), ring("call-2"), now),
-            Some((ring("call-2"), now))
-        );
-        assert_eq!(message.call_id(), None);
+    /// The rings handed over at `now`, in order.
+    fn rings(waiting: &mut WaitingPushes, now: Instant) -> Vec<PushMessage> {
+        let mut taken = waiting.take_ready(now, |_| true);
+        taken.retain(PushMessage::needs_ring_setting);
+        taken
+    }
+
+    /// Each call's ring waits for itself, the first to arrive first; an end
+    /// takes away the ring of its own call alone, whichever of the two came
+    /// first and whatever else came between them.
+    #[test]
+    fn a_rings_end_takes_its_own_waiting_ring_away_and_no_other() {
+        let now = Instant::now();
+        for (pushes, left) in [
+            (vec![ring("1"), ring("2")], vec![ring("1"), ring("2")]),
+            (vec![ring("1"), ring("2"), end("2")], vec![ring("1")]),
+            (vec![ring("1"), ring("2"), end("1")], vec![ring("2")]),
+            (
+                vec![ring("1"), ring("2"), ring("1")],
+                vec![ring("1"), ring("2")],
+            ),
+            (vec![ring("1"), end("1")], vec![]),
+            (vec![end("1"), ring("1")], vec![]),
+            (vec![ring("1"), end("1"), ring("1")], vec![]),
+            (vec![end("1"), ring("2"), ring("1")], vec![ring("2")]),
+        ] {
+            let mut waiting = WaitingPushes::default();
+            for push in &pushes {
+                waiting.add(push.clone(), now);
+            }
+            assert_eq!(rings(&mut waiting, now), left, "{pushes:?}");
+        }
+    }
+
+    /// A ring pushed again while it waits is the same ring, and does not make
+    /// the wait longer. Once that wait is over, a ring for the call is new.
+    #[test]
+    fn a_ring_pushed_again_waits_no_longer() {
+        let first = Instant::now();
+        let again = first + Duration::from_secs(10);
+        let over = first + RING_DEADLINE + Duration::from_secs(1);
+        let mut waiting = WaitingPushes::default();
+        waiting.add(ring("1"), first);
+        waiting.add(ring("1"), again);
+        assert_eq!(rings(&mut waiting, over), []);
+
+        waiting.add(ring("1"), first);
+        waiting.add(ring("1"), over);
+        assert_eq!(rings(&mut waiting, over), [ring("1")]);
+    }
+
+    /// An ended call's ring is refused after its end was handed over too, and
+    /// no longer once the ring deadline has passed since.
+    #[test]
+    fn an_ended_call_is_remembered_until_the_ring_deadline() {
+        let ended = Instant::now();
+        let mut waiting = WaitingPushes::default();
+        waiting.add(end("1"), ended);
+        assert_eq!(waiting.take_ready(ended, |_| true), [end("1")]);
+        let deadline = ended + RING_DEADLINE;
+        waiting.add(ring("1"), deadline);
+        assert_eq!(rings(&mut waiting, deadline), []);
+        let later = deadline + Duration::from_secs(1);
+        waiting.add(ring("1"), later);
+        assert_eq!(rings(&mut waiting, later), [ring("1")]);
+    }
+
+    /// Neither the pushes waiting nor the ended calls grow without end: the
+    /// oldest go.
+    #[test]
+    fn only_so_many_calls_are_kept() {
+        let now = Instant::now();
+        let mut waiting = WaitingPushes::default();
+        for call in 0..CALLS_KEPT + 5 {
+            waiting.add(ring(&format!("ringing-{call}")), now);
+        }
+        assert_eq!(waiting.calls.len(), CALLS_KEPT);
+        assert_eq!(rings(&mut waiting, now)[0], ring("ringing-5"));
+        for call in 0..CALLS_KEPT + 5 {
+            waiting.add(end(&format!("ended-{call}")), now);
+        }
+        assert_eq!(waiting.ended.len(), CALLS_KEPT);
+        assert!(!waiting.has_ended("ended-4", now));
+        assert!(waiting.has_ended("ended-5", now));
+        // The same end again takes no second place.
+        waiting.add(end("ended-5"), now);
+        assert_eq!(waiting.ended.len(), CALLS_KEPT);
+        assert!(waiting.has_ended("ended-6", now));
     }
 
     /// A call and a message wait side by side, in whichever order they came,

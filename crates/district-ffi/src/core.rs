@@ -720,6 +720,9 @@ impl<X: Effects> Actor<X> {
         while let Some(message) = inbox.recv().await {
             match message {
                 Message::Event(event) => {
+                    if let Event::Live(update) = &*event {
+                        self.pushed.heard_live(&update.update, Instant::now());
+                    }
                     // An effect's answer never leaves a screen; a
                     // notification's target, arriving here, does, and is held
                     // like the member's own moves.
@@ -867,6 +870,8 @@ mod tests {
     use district_api::{ReauthReason, TokenError};
     use district_auth::AccessClaims;
     use district_core::RestoreError;
+    use district_live::{LiveUpdate, WorkspaceUpdate};
+    use district_model::{TelemetryEnvelope, TelemetryEventType};
 
     use super::*;
     use crate::host::tests::RecordingHost;
@@ -893,6 +898,9 @@ mod tests {
         stored: bool,
         /// The "ring on this computer" setting, as read at sign-in.
         ring_here: bool,
+        /// Whether the reading of that setting is left unanswered, for the test
+        /// to answer ([`ring_setting_read`]).
+        ring_setting_held: bool,
         /// How long unregistering this desktop's presence takes.
         unregister_takes: Duration,
         /// Set once an unregistration has finished.
@@ -935,10 +943,12 @@ mod tests {
                     ticket,
                     opened: true,
                 }),
-                Effect::ReadRingSetting { ticket } => Some(Event::RingSettingRead {
-                    ticket,
-                    ring_here: self.ring_here,
-                }),
+                Effect::ReadRingSetting { ticket } => {
+                    (!self.ring_setting_held).then_some(Event::RingSettingRead {
+                        ticket,
+                        ring_here: self.ring_here,
+                    })
+                }
                 Effect::SetPresence { ticket, registered } => {
                     if !registered {
                         tokio::time::sleep(self.unregister_takes).await;
@@ -1589,6 +1599,152 @@ mod tests {
         })
         .await;
         core.shutdown().await;
+    }
+
+    /// Signed in with the live updates started, and "ring on this computer"
+    /// still being read, so that a pushed ring waits.
+    async fn waiting_for_the_ring_setting() -> (Arc<Core>, Arc<FakeEffects>) {
+        let core = Core::new();
+        let effects = Arc::new(FakeEffects {
+            stored: true,
+            ring_setting_held: true,
+            workspace: true,
+            ..FakeEffects::default()
+        });
+        core.start_with(
+            calls_config(),
+            Arc::clone(&effects),
+            Arc::new(RecordingHost::default()),
+        );
+        // A message is notified once the live updates have started.
+        message_notified(&core, &effects, "msg-1").await;
+        (core, effects)
+    }
+
+    /// Pushes the message `id` and waits until it is notified. The actor takes
+    /// everything in order, so what was sent before it has been read by then.
+    async fn message_notified(core: &Core, effects: &FakeEffects, id: &str) {
+        push(core, "message", "messageId", id);
+        let shown = format!("message:{id}");
+        eventually("the pushed message is notified", || {
+            effects.ran(
+                |effect| matches!(effect, Effect::Notify(notification) if notification.id == shown),
+            )
+        })
+        .await;
+    }
+
+    /// Answers the reading of "ring on this computer": it is on.
+    fn ring_setting_read(core: &Core, effects: &FakeEffects) {
+        let ticket = last(effects, |effect| match effect {
+            Effect::ReadRingSetting { ticket } => Some(*ticket),
+            _ => None,
+        });
+        core.deliver(Message::event(Event::RingSettingRead {
+            ticket,
+            ring_here: true,
+        }));
+    }
+
+    /// What `find` finds in the last effect it finds anything in.
+    fn last<T>(effects: &FakeEffects, find: impl Fn(&Effect) -> Option<T>) -> T {
+        let ran = effects.ran.lock().unwrap();
+        ran.iter().rev().find_map(find).expect("the effect ran")
+    }
+
+    /// A push of `kind` about `id` in `ws-1`, as WNS brings it.
+    fn push(core: &Core, kind: &str, key: &str, id: &str) {
+        assert!(core.push_received(format!(
+            r#"{{"type":"{kind}","{key}":"{id}","workspaceId":"ws-1"}}"#
+        )));
+    }
+
+    /// The call that rings, once one does.
+    async fn rung(core: &Core) -> String {
+        eventually("a call rings", || {
+            core.shell().ring.is_some_and(|ring| ring.sounding)
+        })
+        .await;
+        core.shell().ring.unwrap().call_id
+    }
+
+    /// Two calls pushed while the app starts both wait. The first to arrive
+    /// rings, as over the live connection, and when one of them ends before
+    /// that, the other rings.
+    #[tokio::test]
+    async fn two_waiting_calls_each_keep_their_ring() {
+        for (ended, rings) in [
+            (None, "call-9"),
+            (Some("call-9"), "call-10"),
+            (Some("call-10"), "call-9"),
+        ] {
+            let (core, effects) = waiting_for_the_ring_setting().await;
+            for call_id in ["call-9", "call-10"] {
+                push(&core, "incoming_call", "callId", call_id);
+            }
+            for call_id in ended.iter().copied() {
+                push(&core, "call_ring_cancelled", "callId", call_id);
+            }
+            ring_setting_read(&core, &effects);
+            assert_eq!(rung(&core).await, rings, "{ended:?}");
+            core.shutdown().await;
+        }
+    }
+
+    /// A ring pushed again after its call's end does not ring, whether it
+    /// waited for the session or rang here before.
+    #[tokio::test]
+    async fn a_ring_pushed_again_after_its_end_does_not_ring() {
+        // Another call rings in its place, so once that one does the repeat
+        // has been read.
+        let (core, effects) = waiting_for_the_ring_setting().await;
+        push(&core, "incoming_call", "callId", "call-10");
+        push(&core, "incoming_call", "callId", "call-9");
+        push(&core, "call_ring_cancelled", "callId", "call-9");
+        push(&core, "incoming_call", "callId", "call-9");
+        ring_setting_read(&core, &effects);
+        assert_eq!(rung(&core).await, "call-10");
+        core.shutdown().await;
+
+        let (core, _effects) = ringing().await;
+        push(&core, "call_ring_cancelled", "callId", "call-9");
+        push(&core, "incoming_call", "callId", "call-9");
+        push(&core, "incoming_call", "callId", "call-10");
+        eventually("another call rings", || {
+            core.shell()
+                .ring
+                .is_some_and(|ring| (ring.call_id == "call-10") & ring.sounding)
+        })
+        .await;
+        core.shutdown().await;
+    }
+
+    /// The end of a ring, or of the call, that comes over the live connection
+    /// takes the waiting ring push away, and one pushed again after it.
+    #[tokio::test]
+    async fn an_end_over_the_live_connection_clears_the_waiting_ring() {
+        for event_type in [
+            TelemetryEventType::CallRingCancelled,
+            TelemetryEventType::CallEnded,
+        ] {
+            let (core, effects) = waiting_for_the_ring_setting().await;
+            push(&core, "incoming_call", "callId", "call-9");
+            core.deliver(Message::event(Event::Live(WorkspaceUpdate {
+                workspace_id: "ws-1".to_owned(),
+                update: LiveUpdate::Event(TelemetryEnvelope {
+                    workspace_id: "ws-1".to_owned(),
+                    call_id: "call-9".to_owned(),
+                    event_type: event_type.clone(),
+                    data: serde_json::json!({}),
+                    timestamp: String::new(),
+                }),
+            })));
+            push(&core, "incoming_call", "callId", "call-9");
+            ring_setting_read(&core, &effects);
+            message_notified(&core, &effects, "msg-2").await;
+            assert_eq!(core.shell().ring, None, "{event_type:?}");
+            core.shutdown().await;
+        }
     }
 
     /// A ring's end pushed (the service's `call_ring_cancelled`, by WNS) stops
