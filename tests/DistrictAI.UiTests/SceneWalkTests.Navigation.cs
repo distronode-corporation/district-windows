@@ -22,7 +22,8 @@ public sealed partial class SceneWalkTests
     /// <summary>
     /// The entries shown from the start are still the same controls once the
     /// Workspace group has joined them, so a press meant for one before opens
-    /// its page after. Each is pressed once, never again.
+    /// its page after. Account is also pressed before that, to let the workspaces
+    /// load; once the group is there, each entry is pressed once, never again.
     /// </summary>
     [Theory]
     [InlineData("en")]

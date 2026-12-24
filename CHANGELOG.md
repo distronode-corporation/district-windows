@@ -78,6 +78,10 @@ detail moves under them once 3.5.0 is out.
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown
   first.
+- Two calls pushed while the app is still starting no longer replace each other: the first
+  rings, and if one of them ends before then, the other does. A push that arrives late or
+  again for a call whose ring has ended no longer rings during the 30 seconds after the
+  end, and an end that comes over the live connection now stops a waiting call too.
 - The call bar shows a call of an hour or more as `1:01:06`, as the bar itself does once
   the call has ended, and no longer as `61:06`.
 - The navigation pane keeps its entries when others join or leave. It made them all again
