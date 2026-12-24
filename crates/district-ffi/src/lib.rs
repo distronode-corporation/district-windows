@@ -79,7 +79,6 @@ mod checkout;
 mod copies;
 mod files;
 mod guard;
-mod palette;
 mod push;
 mod rich_text;
 mod transcript;

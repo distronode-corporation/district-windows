@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using DistrictAI.Core.Ffi;
+using DistrictAI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -19,13 +20,15 @@ namespace DistrictAI;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<NavDestination, NavigationViewItem> _navItems = [];
+    private readonly Dictionary<NavSection, (NavigationViewItemSeparator Line, NavigationViewItemHeader Heading)> _navHeadings = [];
     private readonly List<(NavSection Section, NavDestination Destination)> _navShape = [];
     private InfoBadge? _unreadBadge;
 
     /// <summary>
-    /// Draws <paramref name="nav"/>. The items are made again only when the
-    /// entries change, so a snapshot that changes nothing else leaves the
-    /// pane's focus and animation alone.
+    /// Draws <paramref name="nav"/>. An entry keeps its item for as long as it
+    /// is offered, so a snapshot that changes other entries (the Workspace
+    /// group joins once the workspaces have loaded) leaves its focus, its
+    /// animation and a press on its way to it alone.
     /// </summary>
     private void RenderNav(NavView nav, uint unread)
     {
@@ -34,7 +37,7 @@ public sealed partial class MainWindow
             .ToList();
         if (!shape.SequenceEqual(_navShape))
         {
-            BuildNav(nav);
+            ArrangeNav(nav);
             _navShape.Clear();
             _navShape.AddRange(shape);
         }
@@ -60,45 +63,77 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Makes the pane's items: the account group at its foot, the others in
-    /// its menu, a group with a heading set apart by a line and its heading.
+    /// Puts the pane's items in place: the account group at its foot, the
+    /// others in its menu, a group with a heading set apart by a line and its
+    /// heading. Makes an item only for an entry that has none, and takes out
+    /// those no longer offered; the others stay where they are. A press on an
+    /// item that was taken out and made again reaches nothing.
     /// </summary>
-    private void BuildNav(NavView nav)
+    private void ArrangeNav(NavView nav)
     {
-        Nav.MenuItems.Clear();
-        Nav.FooterMenuItems.Clear();
-        _navItems.Clear();
-        _unreadBadge = null;
+        List<object> menu = [];
+        List<object> footer = [];
         foreach (var group in nav.Groups)
         {
-            var items = group.Section == NavSection.Account ? Nav.FooterMenuItems : Nav.MenuItems;
+            var items = group.Section == NavSection.Account ? footer : menu;
             if (group.Heading is { } heading)
             {
+                if (!_navHeadings.TryGetValue(group.Section, out var made))
+                {
+                    made = (new NavigationViewItemSeparator(), new NavigationViewItemHeader());
+                    _navHeadings[group.Section] = made;
+                }
+                made.Heading.Content = heading;
                 if (items.Count > 0)
                 {
-                    items.Add(new NavigationViewItemSeparator());
+                    items.Add(made.Line);
                 }
-                items.Add(new NavigationViewItemHeader { Content = heading });
+                items.Add(made.Heading);
             }
             foreach (var entry in group.Entries)
             {
-                var item = new NavigationViewItem
+                if (!_navItems.TryGetValue(entry.Destination, out var item))
                 {
-                    Content = entry.Label,
-                    Icon = new FontIcon { Glyph = entry.Glyph },
-                    Tag = entry.Destination,
-                };
-                // "NavCalls": the same in every language, for the UI tests.
-                AutomationProperties.SetAutomationId(item, $"Nav{entry.Destination}");
-                if (entry.Destination == NavDestination.Inbox)
-                {
-                    _unreadBadge = new InfoBadge { Visibility = Visibility.Collapsed };
-                    item.InfoBadge = _unreadBadge;
+                    item = MakeNavItem(entry);
+                    _navItems[entry.Destination] = item;
                 }
                 items.Add(item);
-                _navItems[entry.Destination] = item;
             }
         }
+        Display.Arrange(Nav.MenuItems, menu);
+        Display.Arrange(Nav.FooterMenuItems, footer);
+
+        foreach (var gone in _navItems.Keys.Except(nav.Groups.SelectMany(group => group.Entries).Select(entry => entry.Destination)).ToList())
+        {
+            _ = _navItems.Remove(gone);
+            if (gone == NavDestination.Inbox)
+            {
+                _unreadBadge = null;
+            }
+        }
+        foreach (var gone in _navHeadings.Keys.Except(nav.Groups.Select(group => group.Section)).ToList())
+        {
+            _ = _navHeadings.Remove(gone);
+        }
+    }
+
+    /// <summary>The item for <paramref name="entry"/>, with the inbox's unread badge on the inbox's.</summary>
+    private NavigationViewItem MakeNavItem(NavEntryView entry)
+    {
+        var item = new NavigationViewItem
+        {
+            Content = entry.Label,
+            Icon = new FontIcon { Glyph = entry.Glyph },
+            Tag = entry.Destination,
+        };
+        // "NavCalls": the same in every language, for the UI tests.
+        AutomationProperties.SetAutomationId(item, $"Nav{entry.Destination}");
+        if (entry.Destination == NavDestination.Inbox)
+        {
+            _unreadBadge = new InfoBadge { Visibility = Visibility.Collapsed };
+            item.InfoBadge = _unreadBadge;
+        }
+        return item;
     }
 
     private void OnNavInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

@@ -56,7 +56,8 @@ public sealed class CallBarViewModelTests
         time.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal("00:06", bar.Status);
         time.Advance(TimeSpan.FromMinutes(61));
-        Assert.Equal("61:06", bar.Status);
+        // Past the hour as the core's own label, which the bar shows once the call ends.
+        Assert.Equal("1:01:06", bar.Status);
     }
 
     [Fact]
@@ -139,11 +140,15 @@ public sealed class CallBarViewModelTests
     }
 
     [Fact]
-    public void FormatDurationIsMinutesAndSeconds()
+    public void FormatDurationIsTheCores()
     {
         Assert.Equal("00:00", CallBarViewModel.FormatDuration(TimeSpan.FromSeconds(-1)));
         Assert.Equal("01:05", CallBarViewModel.FormatDuration(TimeSpan.FromSeconds(65)));
-        Assert.Equal("125:00", CallBarViewModel.FormatDuration(TimeSpan.FromMinutes(125)));
+        Assert.Equal("59:59", CallBarViewModel.FormatDuration(TimeSpan.FromSeconds(3599)));
+        Assert.Equal("1:00:00", CallBarViewModel.FormatDuration(TimeSpan.FromSeconds(3600)));
+        // The figure crates/district-ffi's own test pins for the core's label.
+        Assert.Equal("1:02:05", CallBarViewModel.FormatDuration(TimeSpan.FromSeconds(3725)));
+        Assert.Equal("25:00:00", CallBarViewModel.FormatDuration(TimeSpan.FromHours(25)));
     }
 
     [Fact]

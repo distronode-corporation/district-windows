@@ -8,8 +8,8 @@ using Xunit;
 namespace DistrictAI.Core.Tests;
 
 /// <summary>
-/// The platform services the areas share (picked files, the brand palette),
-/// through the real district-ffi library: what C# reads is what Rust decided.
+/// The picked files the areas share, through the real district-ffi library:
+/// what C# reads is what Rust decided.
 /// </summary>
 public sealed class PlatformServicesTests
 {
@@ -86,17 +86,6 @@ public sealed class PlatformServicesTests
         var pick = DistrictFfi.AttachmentPick();
         using var stream = new FailingStream();
         await Assert.ThrowsAsync<IOException>(() => PickedFiles.ReadAsync("gone.png", 10, stream, pick, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void ThePaletteIsTheCoresInBothThemes()
-    {
-        var light = DistrictFfi.BrandPalette(false);
-        var dark = DistrictFfi.BrandPalette(true);
-        Assert.Equal(0xFF01657Du, light.Accent);
-        Assert.Equal(0xFFFFFFFFu, light.OnAccent);
-        Assert.Equal(0xFF67CDEDu, dark.Accent);
-        Assert.Equal(0xFF0E1C1Fu, dark.OnAccent);
     }
 
     /// <summary>A stream that hands back fewer bytes than asked, as a slow disk can.</summary>

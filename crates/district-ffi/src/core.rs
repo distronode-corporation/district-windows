@@ -35,7 +35,9 @@ use crate::guard::{DiscardView, Held};
 use crate::host::{HostNotifier, HostOpener, HostRing, NotificationTable, UiHost};
 use crate::identity::client_identity;
 use crate::link::{LinkKind, link_kind};
-use crate::push::{ChannelRegistrar, PushMessage, PushRegistration, decode_push, register_channel};
+use crate::push::{
+    ChannelRegistrar, PushMessage, PushRegistration, WaitingPushes, decode_push, register_channel,
+};
 use crate::screen::{ScreenView, screen_view, session_view};
 use crate::shell::{ShellView, shell_for, shell_view};
 
@@ -687,7 +689,7 @@ fn launch<X: Effects>(
         snapshot,
         sender: sender.clone(),
         held: Held::default(),
-        pushed: None,
+        pushed: WaitingPushes::default(),
     };
     runtime.spawn(actor.run(first, inbox));
     sender
@@ -702,8 +704,8 @@ struct Actor<X> {
     /// A move away from a settings section with unsaved changes, held while
     /// "Discard your changes?" is asked (crate::guard).
     held: Held,
-    /// A push waiting for the session, and when it arrived.
-    pushed: Option<(PushMessage, Instant)>,
+    /// The pushes waiting for the session.
+    pushed: WaitingPushes,
 }
 
 impl<X: Effects> Actor<X> {
@@ -785,43 +787,37 @@ impl<X: Effects> Actor<X> {
                     return;
                 }
                 Message::Push(push) => {
-                    self.pushed = PushMessage::waiting(self.pushed.take(), push, Instant::now());
+                    self.pushed.add(push, Instant::now());
                 }
             }
             self.deliver_push(Instant::now());
         }
     }
 
-    /// Hands the model the push waiting, once someone is signed in, the live
-    /// updates have started and (for a ring) the ring setting is read, as the
-    /// socket's own event; drops it once it
-    /// is too old to mean anything at `now` (the actor passes the clock's
-    /// time; a test passes a later one).
+    /// Hands the model the pushes waiting, once someone is signed in, the live
+    /// updates have started and (for a ring) the ring setting is read, each as
+    /// the socket's own event; drops one once it is too old to mean anything
+    /// at `now` (the actor passes the clock's time; a test passes a later
+    /// one).
     fn deliver_push(&mut self, now: Instant) {
-        let Some((push, arrived)) = self.pushed.take() else {
-            return;
+        let (user_id, live, ring_setting) = match self.model.session() {
+            SessionState::SignedIn(signed_in) => (
+                signed_in.identity.user_id.clone(),
+                signed_in.live.status != LiveStatus::Off,
+                signed_in.presence.ring_here.is_some(),
+            ),
+            _ => (String::new(), false, false),
         };
-        if now.saturating_duration_since(arrived) > push.shelf_life() {
-            return;
-        }
         // A ring also waits for "ring on this computer" to have been read:
         // until then the core would refuse it as if the setting were off.
-        let ready = |signed_in: &district_core::SignedIn| {
-            signed_in.live.status != LiveStatus::Off
-                && (!push.needs_ring_setting() || signed_in.presence.ring_here.is_some())
-        };
-        let user_id = match self.model.session() {
-            SessionState::SignedIn(signed_in) if ready(signed_in) => {
-                signed_in.identity.user_id.clone()
-            }
-            _ => {
-                self.pushed = Some((push, arrived));
-                return;
-            }
-        };
-        let next = self.model.update(Event::Live(push.live_update(&user_id)));
-        self.publish();
-        self.dispatch(next);
+        let ready = self.pushed.take_ready(now, |push| {
+            live && (!push.needs_ring_setting() || ring_setting)
+        });
+        for push in ready {
+            let next = self.model.update(Event::Live(push.live_update(&user_id)));
+            self.publish();
+            self.dispatch(next);
+        }
     }
 
     /// Runs each effect on its own task and feeds its event back, and returns
@@ -1560,6 +1556,41 @@ mod tests {
         core.shutdown().await;
     }
 
+    /// A message pushed while a ring waits for the session does not take the
+    /// ring's place: the call rings, and the message is notified too.
+    #[tokio::test]
+    async fn a_message_pushed_after_a_ring_does_not_silence_the_call() {
+        let core = Core::new();
+        let effects = Arc::new(FakeEffects {
+            stored: true,
+            ring_here: true,
+            workspace: true,
+            ..FakeEffects::default()
+        });
+        core.start_with(
+            calls_config(),
+            Arc::clone(&effects),
+            Arc::new(RecordingHost::default()),
+        );
+        for push in [
+            r#"{"type":"incoming_call","callId":"call-9","workspaceId":"ws-1"}"#,
+            r#"{"type":"message","messageId":"msg-1","workspaceId":"ws-1"}"#,
+        ] {
+            assert!(core.push_received(push.to_owned()));
+        }
+        eventually("the pushed message is notified", || {
+            effects.ran(
+                |effect| matches!(effect, Effect::Notify(shown) if shown.id == "message:msg-1"),
+            )
+        })
+        .await;
+        eventually("the pushed call rings", || {
+            core.shell().ring.is_some_and(|ring| ring.sounding)
+        })
+        .await;
+        core.shutdown().await;
+    }
+
     /// A ring's end pushed (the service's `call_ring_cancelled`, by WNS) stops
     /// the ring it names as the socket's own event would: the ringtone, the
     /// toast and the banner's Answer, which says the call was answered on
@@ -1887,7 +1918,7 @@ mod tests {
             snapshot: Arc::new(SnapshotCell::new()),
             sender,
             held: Held::default(),
-            pushed: None,
+            pushed: WaitingPushes::default(),
         };
         let push = crate::push::decode_push(
             r#"{"type":"incoming_call","callId":"call-9","workspaceId":"ws-1"}"#,
@@ -1895,11 +1926,20 @@ mod tests {
         .expect("a ring");
         let arrived = Instant::now();
         let shelf = push.shelf_life();
-        actor.pushed = Some((push.clone(), arrived));
+        actor.pushed.add(push.clone(), arrived);
         actor.deliver_push(arrived + shelf);
-        assert!(actor.pushed.is_some(), "inside its shelf life, it waits");
+        assert_eq!(
+            actor.pushed.take_ready(arrived, |_| true),
+            std::slice::from_ref(&push),
+            "inside its shelf life, it waits"
+        );
+        actor.pushed.add(push, arrived);
         actor.deliver_push(arrived + shelf + Duration::from_secs(1));
-        assert!(actor.pushed.is_none(), "past it, it is dropped");
+        assert_eq!(
+            actor.pushed.take_ready(arrived, |_| true),
+            [],
+            "past it, it is dropped"
+        );
     }
 
     /// A channel cannot be registered before the core runs, nor by a core

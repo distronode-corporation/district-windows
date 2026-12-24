@@ -935,8 +935,6 @@ static class _UniFFILib {
     
     
     
-    
-    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1405,17 +1403,6 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_district_ffi_fn_func_link_kind(RustBuffer @uri,ref UniffiRustCallStatus _uniffi_out_err
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("district_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("district_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     RustBuffer uniffi_district_ffi_fn_func_brand_palette(sbyte @dark,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2240,17 +2227,6 @@ static class _UniFFILib {
     [DllImport("district_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ushort uniffi_district_ffi_checksum_func_brand_palette(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("district_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("district_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ushort uniffi_district_ffi_checksum_func_decode_push(
     );
 
@@ -2654,12 +2630,6 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_district_ffi_checksum_func_link_kind();
             if (checksum != 17727) {
                 throw new UniffiContractChecksumException($"DistrictAI.Core.Ffi: uniffi bindings expected function `uniffi_district_ffi_checksum_func_link_kind` checksum `17727`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_district_ffi_checksum_func_brand_palette();
-            if (checksum != 2320) {
-                throw new UniffiContractChecksumException($"DistrictAI.Core.Ffi: uniffi bindings expected function `uniffi_district_ffi_checksum_func_brand_palette` checksum `2320`, library returned `{checksum}`");
             }
         }
         {
@@ -20544,101 +20514,6 @@ class FfiConverterTypePagingView: FfiConverterRustBuffer<PagingView> {
             FfiConverterOptionalTypeFailureView.INSTANCE.Write(value.MoreFailure, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Refreshing, stream);
             FfiConverterOptionalTypeFailureView.INSTANCE.Write(value.RefreshFailure, stream);
-    }
-}
-
-
-
-/// <summary>
-/// One theme's brand colours, each `0xAARRGGBB`.
-/// </summary>
-/// <param name="Accent">
-/// The accent: suggested actions, selections, links and focus.
-/// </param>
-/// <param name="AccentHover">
-/// The accent under the pointer.
-/// </param>
-/// <param name="OnAccent">
-/// Text and icons drawn on the accent or on a semantic colour.
-/// </param>
-/// <param name="Success">
-/// Something went well.
-/// </param>
-/// <param name="Warning">
-/// Something needs attention.
-/// </param>
-/// <param name="Destructive">
-/// Something is destroyed or failed.
-/// </param>
-/// <param name="Info">
-/// Neutral information.
-/// </param>
-public record PaletteView (
-    /// <summary>
-    /// The accent: suggested actions, selections, links and focus.
-    /// </summary>
-    uint Accent, 
-    /// <summary>
-    /// The accent under the pointer.
-    /// </summary>
-    uint AccentHover, 
-    /// <summary>
-    /// Text and icons drawn on the accent or on a semantic colour.
-    /// </summary>
-    uint OnAccent, 
-    /// <summary>
-    /// Something went well.
-    /// </summary>
-    uint Success, 
-    /// <summary>
-    /// Something needs attention.
-    /// </summary>
-    uint Warning, 
-    /// <summary>
-    /// Something is destroyed or failed.
-    /// </summary>
-    uint Destructive, 
-    /// <summary>
-    /// Neutral information.
-    /// </summary>
-    uint Info
-) {
-}
-
-class FfiConverterTypePaletteView: FfiConverterRustBuffer<PaletteView> {
-    public static FfiConverterTypePaletteView INSTANCE = new FfiConverterTypePaletteView();
-
-    public override PaletteView Read(BigEndianStream stream) {
-        return new PaletteView(
-            Accent: FfiConverterUInt32.INSTANCE.Read(stream),
-            AccentHover: FfiConverterUInt32.INSTANCE.Read(stream),
-            OnAccent: FfiConverterUInt32.INSTANCE.Read(stream),
-            Success: FfiConverterUInt32.INSTANCE.Read(stream),
-            Warning: FfiConverterUInt32.INSTANCE.Read(stream),
-            Destructive: FfiConverterUInt32.INSTANCE.Read(stream),
-            Info: FfiConverterUInt32.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PaletteView value) {
-        return 0
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Accent)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.AccentHover)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.OnAccent)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Success)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Warning)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Destructive)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Info);
-    }
-
-    public override void Write(PaletteView value, BigEndianStream stream) {
-            FfiConverterUInt32.INSTANCE.Write(value.Accent, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.AccentHover, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.OnAccent, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.Success, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.Warning, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.Destructive, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.Info, stream);
     }
 }
 
@@ -58692,17 +58567,6 @@ public static class DistrictFfi {
         return FfiConverterTypeLinkKind.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_district_ffi_fn_func_link_kind(FfiConverterString.INSTANCE.Lower(@uri), ref _status)
-));
-    }
-
-
-    /// <summary>
-    /// The brand's colours for a dark theme (`true`) or a light one.
-    /// </summary>
-    public static PaletteView BrandPalette(bool @dark) {
-        return FfiConverterTypePaletteView.INSTANCE.Lift(
-    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
-    _UniFFILib.uniffi_district_ffi_fn_func_brand_palette(FfiConverterBoolean.INSTANCE.Lower(@dark), ref _status)
 ));
     }
 

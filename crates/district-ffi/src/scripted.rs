@@ -26,7 +26,6 @@
 //! for the walk's French pass.
 
 use std::collections::HashMap;
-use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -39,6 +38,7 @@ use district_core::{
 use district_live::{LiveUpdate, WorkspaceUpdate};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::Effects;
@@ -94,6 +94,10 @@ pub(crate) enum Scene {
     /// the session ends with its cards still waiting, and a call can be placed
     /// beside them.
     VoiceEnds,
+    /// As [`Scene::SignedIn`], but the workspaces are not loaded until the
+    /// two-step verification screen has been opened, so the walk can hold the
+    /// navigation pane's first entries before the Workspace group joins them.
+    LateWorkspaces,
 }
 
 /// The scene the command line asks for: none without [`SCENE_ARG`], an error
@@ -109,6 +113,7 @@ pub(crate) fn scene(args: impl IntoIterator<Item = String>) -> Result<Option<Sce
         "signed-in" => Ok(Some(Scene::SignedIn)),
         "signed-in-failing-reads" => Ok(Some(Scene::FailingReads)),
         "signed-in-voice-ends" => Ok(Some(Scene::VoiceEnds)),
+        "signed-in-late-workspaces" => Ok(Some(Scene::LateWorkspaces)),
         other => Err(format!("{MARKER}: no scene named {other:?}")),
     }
 }
@@ -143,6 +148,8 @@ pub(crate) struct Scripted {
     /// Whether the account has two-step verification: off as the scene
     /// starts, on once a confirm lands, off again once it is turned off.
     two_step_on: AtomicBool,
+    /// Lets [`Scene::LateWorkspaces`] load the workspaces.
+    workspaces_due: Notify,
 }
 
 /// The scripted voice session.
@@ -163,6 +170,7 @@ impl Scripted {
             owners: Mutex::new(HashMap::new()),
             media,
             two_step_on: AtomicBool::new(false),
+            workspaces_due: Notify::new(),
         }
     }
 
@@ -294,8 +302,19 @@ impl Scripted {
 }
 
 impl Effects for Scripted {
-    fn run(&self, effect: Effect) -> impl Future<Output = Option<Event>> + Send {
-        std::future::ready(self.answer(effect))
+    async fn run(&self, effect: Effect) -> Option<Event> {
+        if self.scene == Scene::LateWorkspaces {
+            match effect {
+                Effect::LoadWorkspaces { .. } => {
+                    self.workspaces_due.notified().await;
+                    // Only the first read waits.
+                    self.workspaces_due.notify_one();
+                }
+                Effect::LoadTwoStep { .. } => self.workspaces_due.notify_one(),
+                _ => {}
+            }
+        }
+        self.answer(effect)
     }
 }
 
@@ -1296,6 +1315,12 @@ mod tests {
             ])),
             Ok(Some(Scene::VoiceEnds))
         );
+        assert_eq!(
+            scene(args(&[
+                "--district-scripted-scene=signed-in-late-workspaces"
+            ])),
+            Ok(Some(Scene::LateWorkspaces))
+        );
         assert!(scene(args(&["DistrictAI.exe", "--district-scripted-scene=nope"])).is_err());
     }
 
@@ -1422,6 +1447,81 @@ mod tests {
         fn dock(&self) -> crate::hq::HqVoiceDockView {
             shell_view(&self.model).voice_dock.expect("the voice dock")
         }
+    }
+
+    /// The late workspaces as the walk meets them: the pane has its first
+    /// entries, then opening two-step verification lets the workspaces load,
+    /// and the Workspace group joins the entries that were there.
+    #[tokio::test]
+    async fn the_workspaces_wait_for_the_two_step_screen() {
+        use crate::account_security::TwoStepAction;
+        use crate::events::UiEvent;
+        use crate::nav::{NavDestination as D, NavSection};
+        use std::time::Duration;
+
+        let (media, _reports) = unbounded_channel();
+        let scripted = Scripted::new(Scene::LateWorkspaces, media);
+        let (mut model, mut pending) = Model::new(CoreConfig {
+            web_base_url: "https://www.distronode.com".to_owned(),
+            app_version: "0.1.0".to_owned(),
+            calls_available: true,
+            in_app_purchases: true,
+            meta_channels: true,
+            locale: Locale::En,
+        });
+        let shown = |model: &Model| -> Vec<(NavSection, D)> {
+            shell_view(model)
+                .nav
+                .groups
+                .iter()
+                .flat_map(|group| {
+                    let section = group.section;
+                    group
+                        .entries
+                        .iter()
+                        .map(move |entry| (section, entry.destination))
+                })
+                .collect()
+        };
+        let mut waiting = None;
+        while let Some(effect) = pending.pop() {
+            if matches!(effect, Effect::LoadWorkspaces { .. }) {
+                waiting = Some(effect);
+            } else if let Some(event) = scripted.run(effect).await {
+                pending.extend(model.update(event));
+            }
+        }
+        let first = shown(&model);
+        assert!(first.contains(&(NavSection::Main, D::Overview)));
+        assert!(first.contains(&(NavSection::Account, D::Account)));
+        assert!(
+            first
+                .iter()
+                .all(|(section, _)| *section != NavSection::Workspace)
+        );
+
+        let mut load = std::pin::pin!(scripted.run(waiting.expect("the workspaces are read")));
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), &mut load)
+                .await
+                .is_err(),
+            "nothing has asked for them yet"
+        );
+        let open = UiEvent::TwoStep {
+            action: TwoStepAction::Open,
+        };
+        for event in open.events() {
+            for effect in model.update(event) {
+                if let Some(event) = scripted.run(effect).await {
+                    model.update(event);
+                }
+            }
+        }
+        let loaded = load.await.expect("the workspaces");
+        model.update(loaded);
+        let after = shown(&model);
+        assert!(first.iter().all(|entry| after.contains(entry)));
+        assert!(after.contains(&(NavSection::Workspace, D::Hq)));
     }
 
     /// Two-step verification as the walk turns it on and off: off at first,

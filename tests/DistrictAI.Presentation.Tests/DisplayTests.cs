@@ -164,4 +164,25 @@ public sealed class DisplayTests
         Display.Sync(target, ["a"]);
         Assert.Empty(changes);
     }
+
+    [Theory]
+    // The navigation pane when the Workspace group joins, then when it goes.
+    [InlineData("overview inbox", "overview inbox line heading hq", "Add line, Add heading, Add hq")]
+    [InlineData("overview inbox line heading hq", "overview inbox", "Remove hq, Remove heading, Remove line")]
+    [InlineData("overview calls", "overview inbox calls", "Add inbox")]
+    [InlineData("a b c", "c a b", "Remove c, Add c")]
+    [InlineData("a b", "a b", "")]
+    [InlineData("", "a", "Add a")]
+    public void ArrangeTakesOutOnlyWhatLeftAndPutsInOnlyWhatJoined(string before, string after, string changed)
+    {
+        static string[] Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var target = new ObservableCollection<string>(Words(before));
+        var changes = new List<string>();
+        target.CollectionChanged += (_, e) => changes.Add($"{e.Action} {(e.NewItems ?? e.OldItems)?[0]}");
+
+        Display.Arrange(target, Words(after));
+
+        Assert.Equal(Words(after), target);
+        Assert.Equal(changed, string.Join(", ", changes));
+    }
 }

@@ -173,7 +173,10 @@ answers the session with a made-up room (no audio) whose agent listens, speaks a
 proposes two changes, and `--district-scripted-scene=signed-in-voice-ends` (a Canadian
 workspace) has the agent leave so a call can be placed beside the cards. Each voice
 state is saved at 1920x1080 and at 500x700 (`92-hq-voice-statement-fr-500x700.png` and
-so on), and in the narrow window every card's Confirm and Cancel must be reachable. The scenes' own Rust tests (`cargo test -p district-ffi --features scripted
+so on), and in the narrow window every card's Confirm and Cancel must be reachable.
+`--district-scripted-scene=signed-in-late-workspaces` loads the workspaces only once the
+two-step verification screen has been opened, so `SceneWalkTests.Navigation.cs` can hold
+the pane's first entries while the Workspace group joins them. The scenes' own Rust tests (`cargo test -p district-ffi --features scripted
 --lib scripted`) check the same thing against the projections first, and that each
 fixture still decodes. When an area is built, its effects need answers in `scripted.rs`
 if the core sends ones it does not answer yet, and its page's heading a line in
