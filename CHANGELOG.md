@@ -39,6 +39,7 @@ long call shows, and the navigation pane.
 - The navigation pane keeps its entries when others join or leave. It made them all again
   when the Workspace group appeared shortly after the start. A press on Overview, Inbox or
   Account at that moment, or the keyboard focus, could have been lost.
+- Devices: an empty list offers Sign out of every device too.
 
 ### Security
 

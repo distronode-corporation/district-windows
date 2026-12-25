@@ -55,7 +55,9 @@ public sealed partial class DevicesViewModel : ObservableObject
     {
         Load.Show(view.Status, view.Rows.Length > 0, view.Empty, view.Refreshing, refreshFailure: null);
         Busy = view.Busy;
-        EverywhereEnabled = Load.Ready && !view.Busy && view.Rows.Length > 0;
+        // Also with no rows: this computer can be missing from the list for a
+        // moment and still be signed in.
+        EverywhereEnabled = Load.Ready && !view.Busy;
         Display.Sync(Rows, [.. view.Rows.Select(row => DeviceRowItem.From(row, view.Busy))]);
         Notice = view.Failure is not null
             ? Display.Failure(view.Failure)
