@@ -23,7 +23,7 @@ use crate::calls::{dialable, number_facts};
 use crate::l10n::{cs, l, s};
 use crate::views::{
     AiTextView, EmptyView, FactView, FailureView, LoadStatus, PagingView, ReportAvailability,
-    facts, failure, humanize, localized,
+    facts, failure, humanize, wire,
 };
 
 /// The separator between the parts of one line.
@@ -417,11 +417,7 @@ fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
                 other => text(other),
             }?;
             (!shown.trim().is_empty()).then(|| {
-                s::contacts_finding(
-                    l(),
-                    &localized(WireCategory::ContactResearchKey, key),
-                    &shown,
-                )
+                s::contacts_finding(l(), &wire(WireCategory::ContactResearchKey, key), &shown)
             })
         })
         .collect()
@@ -556,7 +552,7 @@ mod tests {
         assert_eq!(
             findings(map),
             [
-                "ExecutiveSummary: Wants a quote.",
+                "Executive Dossier Summary: Wants a quote.",
                 "Summary: Runs a roofing firm.",
                 "Competitors: Acme",
                 "Founded year: 1999",

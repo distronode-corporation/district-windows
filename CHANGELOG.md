@@ -24,6 +24,8 @@ long call shows, and the navigation pane.
   results.
 - A contact's dossier starts with its executive summary, as on the web, instead of placing it
   among the other headings by name.
+- A contact's dossier in English shows its headings as words, such as "Executive Dossier
+  Summary". It showed the name the service stores, "ExecutiveSummary".
 - A message that arrives while the app is still signing in no longer throws away a call
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown
