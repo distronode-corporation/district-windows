@@ -585,6 +585,14 @@ mod tests {
             waiting.heard_live(&update, now);
             assert_eq!(rings(&mut waiting, now), left);
         }
+        // The connection's own news names no call.
+        for update in [LiveUpdate::Connected, LiveUpdate::Discarded] {
+            let now = Instant::now();
+            let mut waiting = WaitingPushes::default();
+            waiting.add(ring("1"), now);
+            waiting.heard_live(&update, now);
+            assert_eq!(rings(&mut waiting, now), [ring("1")]);
+        }
     }
 
     /// A ring pushed again while it waits is the same ring, and does not make
