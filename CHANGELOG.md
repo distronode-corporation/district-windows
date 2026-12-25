@@ -20,6 +20,8 @@ long call shows, and the navigation pane.
 
 ### Fixed
 
+- A contact's dossier no longer lists the contact's tags and an internal id among the research
+  results.
 - A message that arrives while the app is still signing in no longer throws away a call
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown

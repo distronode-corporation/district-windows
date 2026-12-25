@@ -382,6 +382,10 @@ fn research_status(contact: &Contact) -> Option<String> {
     )
 }
 
+/// Keys the service keeps in the same map that are no part of the research: the
+/// contact's tags, and the id a messaging carrier knows the contact by.
+const NOT_RESEARCH: [&str; 2] = ["tags", "sinchContactId"];
+
 /// What the research found, one "Heading: value" line each, the summary first,
 /// as the Linux app lists them.
 fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
@@ -390,7 +394,10 @@ fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     };
-    let mut keys: Vec<&String> = intelligence.keys().collect();
+    let mut keys: Vec<&String> = intelligence
+        .keys()
+        .filter(|key| !NOT_RESEARCH.contains(&key.as_str()))
+        .collect();
     keys.sort_by_key(|key| (key.as_str() != "summary", key.as_str()));
     keys.into_iter()
         .filter_map(|key| {
@@ -531,6 +538,8 @@ mod tests {
             "empty": [],
             "blank": " ",
             "nested": {"a": 1},
+            "tags": ["vip"],
+            "sinchContactId": "01ABC",
             "founded_year": 1999
         });
         let map = map.as_object().expect("an object");
