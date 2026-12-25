@@ -386,8 +386,9 @@ fn research_status(contact: &Contact) -> Option<String> {
 /// contact's tags, and the id a messaging carrier knows the contact by.
 const NOT_RESEARCH: [&str; 2] = ["tags", "sinchContactId"];
 
-/// What the research found, one "Heading: value" line each, the summary first,
-/// as the Linux app lists them.
+/// What the research found, one "Heading: value" line each, as the Linux app
+/// lists them: the executive summary first, then the `summary` older research
+/// has, then the rest by name.
 fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
     let text = |value: &Value| match value {
         Value::String(text) => Some(text.clone()),
@@ -398,7 +399,14 @@ fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
         .keys()
         .filter(|key| !NOT_RESEARCH.contains(&key.as_str()))
         .collect();
-    keys.sort_by_key(|key| (key.as_str() != "summary", key.as_str()));
+    keys.sort_by_key(|key| {
+        let place = match key.as_str() {
+            "executiveSummary" => 0,
+            "summary" => 1,
+            _ => 2,
+        };
+        (place, key.as_str())
+    });
     keys.into_iter()
         .filter_map(|key| {
             let shown = match &intelligence[key] {
@@ -531,10 +539,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn findings_put_the_summary_first_and_skip_what_says_nothing() {
+    fn findings_put_the_summaries_first_and_skip_what_says_nothing() {
         let map = json!({
             "topics": ["roofing", 3, null],
+            "competitors": ["Acme"],
             "summary": "Runs a roofing firm.",
+            "executiveSummary": "Wants a quote.",
             "empty": [],
             "blank": " ",
             "nested": {"a": 1},
@@ -546,7 +556,9 @@ mod tests {
         assert_eq!(
             findings(map),
             [
+                "ExecutiveSummary: Wants a quote.",
                 "Summary: Runs a roofing firm.",
+                "Competitors: Acme",
                 "Founded year: 1999",
                 "Topics: roofing, 3",
             ]
