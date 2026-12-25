@@ -982,6 +982,48 @@ mod tests {
         assert!(desk_view(&ready, &member).can_start);
     }
 
+    /// The same for one ticket: a viewer it is drawn for can neither write nor
+    /// send a reply nor change the status, and a member can.
+    #[test]
+    fn drawn_for_a_viewer_a_ticket_cannot_be_answered() {
+        let ticket = DeskTicketScreen {
+            ticket_id: "ticket-1".to_owned(),
+            ticket: DeskTicketRead::Ready(Box::new(DeskTicketDetail {
+                id: "ticket-1".to_owned(),
+                reference: 41,
+                display_reference: "T-41".to_owned(),
+                subject: "Invoice".to_owned(),
+                status: "open".to_owned(),
+                source: "manual".to_owned(),
+                contact_id: None,
+                requester_name: None,
+                requester_email: None,
+                requester_phone: None,
+                created_at: String::new(),
+                updated_at: String::new(),
+                resolved_at: None,
+                message_count: 0,
+                messages: Vec::new(),
+            })),
+            refresh_failure: None,
+            reply: "On its way.".to_owned(),
+            sending: false,
+            send_failure: None,
+            status_change: None,
+            status_failure: None,
+            last_notified: None,
+        };
+        for (role, may) in [("viewer", false), ("client", true)] {
+            let view = ticket_view(&ticket, &Capabilities::for_role(Some(role)));
+            assert_eq!(view.status, LoadStatus::Ready, "{role}");
+            assert_eq!(
+                (view.can_write_reply, view.can_reply, view.can_change_status),
+                (may, may, may),
+                "{role}"
+            );
+        }
+    }
+
     #[test]
     fn each_status_crosses_both_ways() {
         for status in STATUSES {
