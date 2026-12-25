@@ -481,6 +481,43 @@ fn a_viewer_sees_no_write_controls() {
     assert!(list(&listed()).can_create);
 }
 
+/// No status means no research and none queued: a run is offered and nothing is
+/// read again, until the service says one is queued.
+#[test]
+fn a_contact_never_researched_is_offered_a_run_and_not_polled() {
+    let with_status = |status: Value| {
+        let mut value = contracts::json("district-contact-detail.json");
+        value["contact"]["intelligence"] = Value::Null;
+        value["contact"]["company"] = Value::Null;
+        value["contact"]["dgiStatus"] = status;
+        contact_loaded(open_contact(signed_in()), value)
+    };
+    let waits = |session: &Session| {
+        session
+            .pending
+            .iter()
+            .any(|effect| matches!(effect, Effect::Wait { .. }))
+    };
+    let never = with_status(Value::Null);
+    let view = detail(&never);
+    assert!(
+        view.writes
+            .expect("the agency may change contacts")
+            .can_enrich
+    );
+    assert!(!waits(&never));
+
+    let queued = with_status(json!("pending"));
+    let view = detail(&queued);
+    assert!(
+        !view
+            .writes
+            .expect("the agency may change contacts")
+            .can_enrich
+    );
+    assert!(waits(&queued));
+}
+
 /// The form: the core's hint, what the button may do, and the request it
 /// sends; once the contact is added, the form closes and the list is read
 /// again.
