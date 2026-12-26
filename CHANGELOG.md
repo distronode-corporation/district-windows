@@ -7,70 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-The detail of 3.4.0 and 3.5.0 for developers. The `[3.5.0]` and `[3.4.0]` sections below
-are the releases' notes (each tag's GitHub Release is made from its section), so this
-detail moves under them once 3.5.0 is out.
+## [3.6.0] - 2026-12-26
 
-### Security
-
-- serde_json 1.0.157, which fixes RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped
-  JSON validation), RUSTSEC-2026-0650 (parsing a `Value` from untrusted input could overflow the
-  stack) and RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
-
-### Added
-
-- The Registrations tab on the phone numbers screen, as on Android: a country's regulatory
-  registration for its numbers. Type the country, choose the number type and whether the
-  number is for a business or an individual, and Check requirements lists what the
-  country's regulator asks for (or says it asks for nothing). Start registration makes a
-  draft. A draft of the country checked shows a field for each detail the regulation asks
-  about the end user and an Upload button for each document it asks for (a PDF, PNG or
-  JPEG, at most 10 MB, its type read from the file itself), and its documents can be
-  removed. File it sends the draft to the carrier, after asking. Each filing shows its
-  status, what the carrier objected to, and where each document is. A filing whose
-  answer was lost is not offered again until the list shows where it stands. A viewer is
-  offered nothing, and the tab reads nothing for one.
-- Push to talk in District HQ voice. When your HQ voice settings use push to talk, the
-  session starts with the microphone off, and District HQ and the voice dock show Hold to
-  talk in place of the microphone button: the microphone is on while you hold it down
-  with the pointer, or with Space or Enter, and off when you let go, when the pointer or
-  the keyboard leaves it, or when the button goes from the screen.
-- Two-step verification for your account, on the account page, as on the iPhone. It
-  says whether it is on, since when and how many recovery codes are left. Turning it on
-  shows the new secret as a QR code and a key, with Copy key and Open in an authenticator
-  app, asks for the authenticator's first code, and shows the recovery codes once, with
-  Copy all. Turning it off needs only confirming it is you, so an account without a
-  password turns it off after a provider sign-in. At zero recovery codes the screen says
-  to turn it off and on again for new ones.
-- Delete your account in the app. The account page's Delete account opens a screen that
-  says what is deleted and what is kept; you confirm it is you, then type the account's
-  email address and choose Delete my account. A refusal says whether anything was
-  deleted. After the deletion this computer is signed out and the sign-in page says the
-  account was deleted.
-- Both start with confirming it is you: a fresh sign-in with Google, Microsoft or Apple in
-  your browser, or your password with, when two-step verification is on, its code. What
-  you type is read once, handed to the core and cleared from its box; the key, the QR
-  code and the recovery codes leave the screen whenever it is not showing, and a copy
-  leaves the clipboard after two minutes unless something else was copied since. Nothing
-  logs any of them.
-
-### Changed
-
-- district-core-rust 10.0.0. It reads the whole of the service's HQ voice credential (the
-  microphone mode and the session's id), which 9.0.0 refused.
-- district-core-rust 11.0.0. When a District HQ voice session ends here, however it ends
-  (Stop, a workspace switch, signing out, sleep or quitting, the time limit, the agent
-  leaving or the room lost), the service is told, so only the minutes used are counted; a
-  session whose room was never joined is given back. Quitting does not wait for the
-  answer longer than it already waits for its other last work.
-- district-core-rust 12.0.0. A message's attachments say which are files, so a thread
-  names each file (a PDF, say) by the name it was sent with, as the phone apps do, where
-  it read as the last part of its web address; a file sent without a name reads by the
-  last part of its address, or as "attachment". A message with a file among its
-  attachments is described as "2 attachments", no longer "2 images attached"; a message
-  of images alone reads as before.
-- district-core-rust 13.0.0: two-step verification and the account's deletion, and their
-  words in English and Canadian French.
+District AI 3.6.0 holds fixes only: calls that arrive while the app is starting, the time a
+long call shows, and the navigation pane.
 
 ### Fixed
 
@@ -87,6 +27,12 @@ detail moves under them once 3.5.0 is out.
 - The navigation pane keeps its entries when others join or leave. It made them all again
   when the Workspace group appeared shortly after the start. A press on Overview, Inbox or
   Account at that moment, or the keyboard focus, could have been lost.
+
+### Security
+
+- serde_json 1.0.157, which fixes RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped
+  JSON validation), RUSTSEC-2026-0650 (parsing a `Value` from untrusted input could overflow the
+  stack) and RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
 
 ## [3.5.0] - 2026-11-20
 
@@ -144,6 +90,65 @@ by voice, and a file sent in a conversation now reads by its own name.
 - When a District HQ voice session ends, however it ends, only the minutes it used are
   counted.
 - Built on district-core-rust 12.0.0 (from 9.0.0).
+
+## 3.4.0 and 3.5.0 in detail
+
+The detail of both releases for developers. Their notes are the sections above.
+
+### Added
+
+- The Registrations tab on the phone numbers screen, as on Android: a country's regulatory
+  registration for its numbers. Type the country, choose the number type and whether the
+  number is for a business or an individual, and Check requirements lists what the
+  country's regulator asks for (or says it asks for nothing). Start registration makes a
+  draft. A draft of the country checked shows a field for each detail the regulation asks
+  about the end user and an Upload button for each document it asks for (a PDF, PNG or
+  JPEG, at most 10 MB, its type read from the file itself), and its documents can be
+  removed. File it sends the draft to the carrier, after asking. Each filing shows its
+  status, what the carrier objected to, and where each document is. A filing whose
+  answer was lost is not offered again until the list shows where it stands. A viewer is
+  offered nothing, and the tab reads nothing for one.
+- Push to talk in District HQ voice. When your HQ voice settings use push to talk, the
+  session starts with the microphone off, and District HQ and the voice dock show Hold to
+  talk in place of the microphone button: the microphone is on while you hold it down
+  with the pointer, or with Space or Enter, and off when you let go, when the pointer or
+  the keyboard leaves it, or when the button goes from the screen.
+- Two-step verification for your account, on the account page, as on the iPhone. It
+  says whether it is on, since when and how many recovery codes are left. Turning it on
+  shows the new secret as a QR code and a key, with Copy key and Open in an authenticator
+  app, asks for the authenticator's first code, and shows the recovery codes once, with
+  Copy all. Turning it off needs only confirming it is you, so an account without a
+  password turns it off after a provider sign-in. At zero recovery codes the screen says
+  to turn it off and on again for new ones.
+- Delete your account in the app. The account page's Delete account opens a screen that
+  says what is deleted and what is kept; you confirm it is you, then type the account's
+  email address and choose Delete my account. A refusal says whether anything was
+  deleted. After the deletion this computer is signed out and the sign-in page says the
+  account was deleted.
+- Both start with confirming it is you: a fresh sign-in with Google, Microsoft or Apple in
+  your browser, or your password with, when two-step verification is on, its code. What
+  you type is read once, handed to the core and cleared from its box; the key, the QR
+  code and the recovery codes leave the screen whenever it is not showing, and a copy
+  leaves the clipboard after two minutes unless something else was copied since. Nothing
+  logs any of them.
+
+### Changed
+
+- district-core-rust 10.0.0. It reads the whole of the service's HQ voice credential (the
+  microphone mode and the session's id), which 9.0.0 refused.
+- district-core-rust 11.0.0. When a District HQ voice session ends here, however it ends
+  (Stop, a workspace switch, signing out, sleep or quitting, the time limit, the agent
+  leaving or the room lost), the service is told, so only the minutes used are counted; a
+  session whose room was never joined is given back. Quitting does not wait for the
+  answer longer than it already waits for its other last work.
+- district-core-rust 12.0.0. A message's attachments say which are files, so a thread
+  names each file (a PDF, say) by the name it was sent with, as the phone apps do, where
+  it read as the last part of its web address; a file sent without a name reads by the
+  last part of its address, or as "attachment". A message with a file among its
+  attachments is described as "2 attachments", no longer "2 images attached"; a message
+  of images alone reads as before.
+- district-core-rust 13.0.0: two-step verification and the account's deletion, and their
+  words in English and Canadian French.
 
 ## [3.3.0] - 2026-11-06
 
