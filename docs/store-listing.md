@@ -60,6 +60,39 @@ bought in the app through District AI's checkout).
 > Subscriptions to District AI plans, sold by District AI through its own checkout
 > (payments by Stripe).
 
+## What's new in this version: 3.6.0
+
+Partner Center, Store listings, "What's new in this version" (1500 characters), one text
+per listing language: en-US below (494 characters) and, in the fr-CA listing, the French
+below (550 characters). Paste each block as it is: the French holds a no-break space
+(U+00A0) before each colon.
+
+The notes carry every entry of the CHANGELOG's 3.6.0 section that a person can see; the
+serde_json update is left out. The French is new for 3.6.0 and is signed off by the
+maintainers' approval of this file's pull request. Before pasting, check which version
+Partner Center last published: if it is not 3.5.0, the notes of each version in between go
+above these.
+
+en-US:
+
+```text
+District AI 3.6.0:
+- Calls: a call that rings while the app is starting or signing in is no longer lost when a message or another call arrives at the same moment. The first call rings, and if it ends, the other one does.
+- Calls: a call that has ended no longer rings when its notification arrives late.
+- The call bar shows a call of an hour or more in hours, for example 1:01:06.
+- The navigation pane keeps its entries when others join or leave, so a click right after the start is not lost.
+```
+
+fr-CA:
+
+```text
+District AI 3.6.0 :
+- Appels : un appel qui sonne pendant le démarrage de l'application ou la connexion n'est plus perdu quand un message ou un autre appel arrive au même moment. Le premier appel sonne et, s'il se termine, l'autre sonne.
+- Appels : un appel terminé ne sonne plus quand sa notification arrive en retard.
+- La barre d'appel affiche en heures un appel d'une heure ou plus, par exemple 1:01:06.
+- Le volet de navigation garde ses éléments quand d'autres s'ajoutent ou disparaissent. Un clic juste après le démarrage n'est donc pas perdu.
+```
+
 ## What's new in this version: 3.5.0
 
 Partner Center, Store listings, "What's new in this version" (1500 characters), one text
