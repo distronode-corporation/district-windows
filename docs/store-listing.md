@@ -60,6 +60,21 @@ bought in the app through District AI's checkout).
 > Subscriptions to District AI plans, sold by District AI through its own checkout
 > (payments by Stripe).
 
+## When the Store skipped a version
+
+Before a release goes to the Store, check which version Partner Center last published. The
+`Store` workflow sends one version's notes: those of the release it is started for. If a
+version in between was never in the Store, its notes would be missing, so:
+
+1. Start the workflow with `mode` set to `draft`, not `submit`. The submission stays
+   uncommitted in Partner Center.
+2. There, add the notes of each skipped version below the new ones, newest first, in both
+   listings.
+3. If a listing's text passes 1500 characters, shorten the oldest notes first. A shortened
+   French text needs the maintainers' approval like any other.
+4. Commit the submission in Partner Center: once it was edited there, the workflow can no
+   longer commit it.
+
 ## What's new in this version: 3.6.0
 
 Partner Center, Store listings, "What's new in this version" (1500 characters), one text
@@ -69,9 +84,8 @@ below (550 characters). Paste each block as it is: the French holds a no-break s
 
 The notes carry every entry of the CHANGELOG's 3.6.0 section that a person can see; the
 serde_json update is left out. The French is new for 3.6.0 and is signed off by the
-maintainers' approval of this file's pull request. Before pasting, check which version
-Partner Center last published: if it is not 3.5.0, the notes of each version in between go
-above these.
+maintainers' approval of this file's pull request. If Partner Center's last published
+version is not 3.5.0, see "When the Store skipped a version" above.
 
 en-US:
 
