@@ -30,6 +30,7 @@ long call shows, and the navigation pane.
 
 ### Security
 
+- url 2.5.9, for RUSTSEC-2026-0592: a stack overflow in `Url::origin` (#154).
 - serde_json 1.0.157, which fixes RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped
   JSON validation), RUSTSEC-2026-0650 (parsing a `Value` from untrusted input could overflow the
   stack) and RUSTSEC-2026-0659 (a `bool` map key could produce a non-UTF-8 error message).
