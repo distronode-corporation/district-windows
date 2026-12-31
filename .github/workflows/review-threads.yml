@@ -45,4 +45,4 @@ jobs:
       contents: read # the script's checkout
       pull-requests: read # open pull requests and their review threads
       statuses: write # the `review-threads` commit status
-    uses: distronode-corporation/.github/.github/workflows/review-threads.yml@5b03e6fc1074f048ef85d06c532be0a779ca75fd # merged commit of distronode-corporation/.github#22
+    uses: distronode-corporation/.github/.github/workflows/review-threads.yml@157a724f5518e079e9285701a2133f32ae05b161 # merged commit of distronode-corporation/.github#22
