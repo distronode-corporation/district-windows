@@ -50,7 +50,7 @@ public sealed partial class SceneWalkTests
         _ = Heading(app, WorkspaceName, _startTimeout);
         var problems = new List<string>();
 
-        _ = OpenById(app, "NavAccount");
+        OpenUntilById(app, "NavAccount");
         Press(app.FindById("TwoStepButton", PageTimeout, onScreen: false));
         _ = app.FindById("TwoStepHeading", PageTimeout);
         var turnOn = app.FindById("TwoStepTurnOn", PageTimeout);

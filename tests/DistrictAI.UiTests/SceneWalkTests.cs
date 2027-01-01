@@ -588,7 +588,7 @@ public sealed partial class SceneWalkTests
         var window = app.MainWindow(_startTimeout);
         _ = Heading(app, WorkspaceName, _startTimeout);
 
-        _ = OpenById(app, "NavMarketplace");
+        OpenUntilById(app, "NavMarketplace");
         var owned = app.FindById("OwnedNumbers", PageTimeout);
         var release = Wait.For(
             () => owned.FindFirstDescendant(cf => cf.ByAutomationId("NumberRelease")),

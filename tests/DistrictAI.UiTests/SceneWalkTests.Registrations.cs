@@ -35,7 +35,7 @@ public sealed partial class SceneWalkTests
         var handle = window.Properties.NativeWindowHandle.Value;
         _ = Heading(app, WorkspaceName, _startTimeout);
 
-        _ = OpenById(app, "NavMarketplace");
+        OpenUntilById(app, "NavMarketplace");
         var tab = app.FindById("NumbersRegistrationsTab", PageTimeout);
         if (tab.Patterns.SelectionItem.PatternOrDefault is { } item)
         {
