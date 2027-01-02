@@ -7,16 +7,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.6.1] - 2027-01-02
+
+District AI 3.6.1 holds fixes: where an account outside the United States manages its plan,
+what a contact's research shows, and signing out of every device.
+
 ### Changed
 
 - Accounts outside the US manage their plan on the web. Billing shows them their plan,
   subscriptions and invoices, and Manage billing on the web opens the page in the browser.
   The account page shows Purchases on this computer only where plans are bought in the app.
-
-## [3.6.0] - 2026-12-26
-
-District AI 3.6.0 holds fixes only: calls that arrive while the app is starting, the time a
-long call shows, and the navigation pane.
 
 ### Fixed
 
@@ -26,6 +26,15 @@ long call shows, and the navigation pane.
   among the other headings by name.
 - A contact's dossier in English shows its headings as words, such as "Executive Dossier
   Summary". It showed the name the service stores, "ExecutiveSummary".
+- Devices: an empty list offers Sign out of every device too. The button was missing there.
+
+## [3.6.0] - 2026-12-26
+
+District AI 3.6.0 holds fixes only: calls that arrive while the app is starting, the time a
+long call shows, and the navigation pane.
+
+### Fixed
+
 - A message that arrives while the app is still signing in no longer throws away a call
   that rang just before it. Only the last push was kept, so the call never showed. A
   waiting call and a waiting message are now kept side by side, and the call is shown
@@ -39,7 +48,6 @@ long call shows, and the navigation pane.
 - The navigation pane keeps its entries when others join or leave. It made them all again
   when the Workspace group appeared shortly after the start. A press on Overview, Inbox or
   Account at that moment, or the keyboard focus, could have been lost.
-- Devices: an empty list offers Sign out of every device too.
 
 ### Security
 
