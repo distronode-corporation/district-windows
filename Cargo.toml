@@ -5,6 +5,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/district-ffi"]
+# The core's crash reports crate, a copy with one change: see its Cargo.toml.
+exclude = ["crates/district-crash"]
 
 [workspace.package]
 version = "0.1.0"
@@ -39,11 +41,12 @@ district-model = { git = "https://github.com/distronode-corporation/district-cor
 # together with the generator's version in .github/actions/install-uniffi-bindgen-cs
 # and in scripts/generate-bindings.sh.
 uniffi = { version = "=0.31.0", default-features = false }
-# The core's ninth crate, opt-in crash reports (crates/district-ffi/src/crash.rs),
-# pinned at the same tag and version as the eight above and moved with them.
+# The core's ninth crate, opt-in crash reports (crates/district-ffi/src/crash.rs).
 # Its own crate in the core, so an app that does not offer crash reports builds
-# no Sentry code.
-district-crash = { git = "https://github.com/distronode-corporation/district-core-rust", tag = "v13.0.0", version = "=13.0.0" }
+# no Sentry code. The eight above come from the core's tag; this one is the
+# tag's own source with one change, in crates/district-crash, which says what
+# the change is and when the copy goes.
+district-crash = { path = "crates/district-crash", version = "=13.0.0" }
 # Foreign traits with async methods need it (UniFFI's own requirement: a trait
 # with an `async fn` cannot be a `dyn` trait object without boxing its futures).
 async-trait = "0.1.89"

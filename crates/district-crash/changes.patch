@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: Apache-2.0
+
+diff --git a/Cargo.toml b/Cargo.toml
+index eab5f9bddaf5f43ca2d2a97ea4fc56790279c3d3..07bade6a25b9430d8a977452262d32a710b93348 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,35 +1,47 @@
++# SPDX-FileCopyrightText: Distronode Corporation
++#
++# SPDX-License-Identifier: Apache-2.0
++
++# district-crash of district-core-rust v13.0.0, the core this app is pinned to,
++# with one change taken from a later core: a report goes only to the address the
++# app was built with. It goes, and district-crash is pinned by tag again like
++# the other crates of the core, when the app moves to core 14.1.0 or later.
++#
++# changes.patch is everything that differs from the core's own copy at the tag.
++# scripts/check-district-crash.py (CI's `rust` job) takes that copy from the
++# core Cargo.lock locks, applies the patch and compares the result with these
++# files, so edit the two together. The core's tests stay in the core; the test
++# of the change is crates/district-ffi/tests/crash_address.rs.
++#
++# Not a member of this workspace: it is the core's crate, held to the core's
++# coverage floors there. So nothing here is inherited; the values are those of
++# the core's workspace manifest at the tag.
+ [package]
+ name = "district-crash"
+ description = "Opt-in crash reports for the District AI desktop apps: nothing is set up or sent without a DSN and the user's consent."
+-version.workspace = true
+-edition.workspace = true
+-rust-version.workspace = true
+-license.workspace = true
+-repository.workspace = true
+-authors.workspace = true
+-publish.workspace = true
++version = "13.0.0"
++edition = "2024"
++rust-version = "1.92"
++license = "Apache-2.0"
++repository = "https://github.com/distronode-corporation/district-core-rust"
++authors = ["Distronode Corporation"]
++publish = false
+ 
+-# A crate of its own rather than a feature of another, so an app that does not
+-# offer crash reports does not depend on it and builds no Sentry code at all,
+-# and so the default build measures every line of it (see Coverage in
+-# CONTRIBUTING.md). Nothing here may name a crate that builds on only one
+-# operating system: both apps build on it.
+ [dependencies]
+-# The client, the protocol types and the transport; the features are chosen in
+-# the workspace manifest.
+-sentry = { workspace = true }
++# The client, the protocol types and the transport.
++sentry = { version = "0.49.3", default-features = false, features = ["backtrace", "contexts", "debug-images", "reqwest", "rustls"] }
++# The client the transport sends with, built here only to stop it following
++# redirects; the same reqwest Sentry's transport uses.
++reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+ # The report as JSON, walked to take every home directory path out of it.
+-serde_json = { workspace = true }
+-thiserror = { workspace = true }
++serde_json = "1.0.151"
++thiserror = "2.0.21"
+ 
+-[dev-dependencies]
+-# Reads the test binary's own build id or PDB id, which a report's debug image
+-# must carry.
+-object = { workspace = true }
+-# Runs the mock server the proof tests point the DSN at; nothing in the tests
+-# leaves this machine.
+-tokio = { workspace = true, features = ["rt"] }
+-wiremock = { workspace = true }
++[lints.rust]
++unsafe_code = "forbid"
++missing_docs = "warn"
+ 
+-[lints]
+-workspace = true
++[lints.clippy]
++dbg_macro = "warn"
++todo = "warn"
++unimplemented = "warn"
+diff --git a/src/images.rs b/src/images.rs
+index 78d9d0a0d237f602ee3286bffb81e4e281357381..d19ad0317e62e9856bc070e5570b15050278dd9c 100644
+--- a/src/images.rs
++++ b/src/images.rs
+@@ -1,3 +1,7 @@
++// SPDX-FileCopyrightText: Distronode Corporation
++//
++// SPDX-License-Identifier: Apache-2.0
++
+ //! The debug images a report lists, so the service can match the raw
+ //! addresses of a stripped release build to the debug files uploaded for it:
+ //! an ELF image by its build id, a PE image by its PDB's id and age.
+diff --git a/src/lib.rs b/src/lib.rs
+index c7baeb1a2b433552118dcc4ff2ef00947044b4a1..0e499527499b4821ad4c668710923c828de8e000 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,3 +1,7 @@
++// SPDX-FileCopyrightText: Distronode Corporation
++//
++// SPDX-License-Identifier: Apache-2.0
++
+ //! Crash reports for the District AI desktop apps, off until the user turns
+ //! them on.
+ //!
+@@ -29,7 +33,8 @@
+ //!
+ //! Transport is HTTPS with rustls and the operating system's trust store, the
+ //! same as the API client's; plain `http` is refused unless the DSN names this
+-//! machine.
++//! machine. A redirect is never followed: a report goes to the DSN's own
++//! address or nowhere.
+ //!
+ //! ```no_run
+ //! use district_crash::{Consent, Settings};
+@@ -62,9 +67,9 @@ use std::time::{Duration, Instant};
+ use sentry::integrations::backtrace::{ProcessStacktraceIntegration, current_stacktrace};
+ use sentry::integrations::contexts::ContextIntegration;
+ use sentry::protocol::{Event, Exception, Level, Mechanism};
+-use sentry::transports::DefaultTransportFactory;
++use sentry::transports::ReqwestHttpTransportOptions;
+ use sentry::types::{Dsn, Scheme};
+-use sentry::{Client, ClientOptions};
++use sentry::{Client, ClientOptions, Transport, TransportFactory, TransportOptions};
+ 
+ /// What the app knows about where reports go and what it is. The DSN is the
+ /// app's build configuration; without one nothing is ever set up.
+@@ -319,11 +324,33 @@ fn options(dsn: Dsn, settings: &Settings) -> ClientOptions {
+         Arc::new(images::OwnImages::new()),
+     ];
+     options.before_send = Some(Arc::new(scrub::scrub_event));
+-    options.transport = Some(Arc::new(DefaultTransportFactory));
++    options.transport = Some(Arc::new(NoRedirects));
+     options.shutdown_timeout = CLOSE_FLUSH;
+     options
+ }
+ 
++/// Sentry's own reqwest transport, on a client that never follows a redirect
++/// (reqwest's default follows up to ten, to any host and from `https` to
++/// `http`). Everything else is the default transport's: the options carry no
++/// proxy and keep the certificate check, so the client it would have built
++/// differs from this one only in the redirect policy.
++#[derive(Clone)]
++struct NoRedirects;
++
++impl TransportFactory for NoRedirects {
++    fn create_transport_with_options(&self, options: TransportOptions) -> Arc<dyn Transport> {
++        let client = reqwest::Client::builder()
++            .redirect(reqwest::redirect::Policy::none())
++            .build()
++            .expect("the rustls backend is compiled in");
++        Arc::new(
++            ReqwestHttpTransportOptions::from(options)
++                .with_client(client)
++                .build(),
++        )
++    }
++}
++
+ /// Reports a panic, then hands it to whatever handler was installed before,
+ /// which still prints it (or does whatever the app set it to do). Installed
+ /// once, the first time reporting is turned on, and left in place when it is
+diff --git a/src/scrub.rs b/src/scrub.rs
+index 45ec0b5995210403b4a1fef274ad690b496e19f0..c2634b777026bbd7bd03f44514bbe86c9a4426bf 100644
+--- a/src/scrub.rs
++++ b/src/scrub.rs
+@@ -1,3 +1,7 @@
++// SPDX-FileCopyrightText: Distronode Corporation
++//
++// SPDX-License-Identifier: Apache-2.0
++
+ //! What leaves the machine in a report: the user's home directory never does,
+ //! and neither does the machine's name, a user or an address.
+ 

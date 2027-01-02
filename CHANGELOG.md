@@ -17,6 +17,7 @@ what a contact's research shows, and signing out of every device.
 - Accounts outside the US manage their plan on the web. Billing shows them their plan,
   subscriptions and invoices, and Manage billing on the web opens the page in the browser.
   The account page shows Purchases on this computer only where plans are bought in the app.
+- Crash reports are sent only to the address the app was built with.
 
 ### Fixed
 

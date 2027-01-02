@@ -257,7 +257,10 @@ Crash reports are off until the user says yes. Both sides of the app follow one 
   installed and nothing is sent unless it is handed both a DSN and the user's consent (its
   SECURITY.md, "Crash reports", says what a report holds). `crates/district-ffi/src/crash.rs`
   exports it to C# as `DistrictFfi.CrashReportsApply`, `CrashReportsEnabled` and
-  `CrashReportsFlush`; the crate reads no DSN of its own.
+  `CrashReportsFlush`; the crate reads no DSN of its own. Until the app moves to core 14.1.0
+  or later, the crate is the copy in `crates/district-crash`: the core's own at the tag this
+  app is pinned to, with the one change its `Cargo.toml` names.
+  `scripts/check-district-crash.py` compares the two in CI.
 - **The .NET side** is the Sentry .NET SDK (`Sentry` in `Directory.Packages.props`, the app's
   project only), set up by `src/DistrictAI/Platform/CrashReporter.cs` only when the Rust
   side accepted the same DSN with consent, and closed as soon as the answer is no. It

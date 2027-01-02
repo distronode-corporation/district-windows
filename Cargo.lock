@@ -682,8 +682,8 @@ dependencies = [
 [[package]]
 name = "district-crash"
 version = "13.0.0"
-source = "git+https://github.com/distronode-corporation/district-core-rust?tag=v13.0.0#f4c21f409e9a2d2a32e70da84432dfd2c9e3a5db"
 dependencies = [
+ "reqwest 0.13.5",
  "sentry",
  "serde_json",
  "thiserror 2.0.21",
