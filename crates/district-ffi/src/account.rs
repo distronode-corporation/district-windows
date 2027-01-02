@@ -12,6 +12,7 @@ use district_core::{
 };
 use serde::Serialize;
 
+use crate::billing::plans_in_app;
 use crate::l10n::{cs, l};
 use crate::views::{EmptyView, FailureView, LoadStatus, failure};
 
@@ -92,7 +93,8 @@ impl From<CoreAccount> for AccountView {
 }
 
 /// The account screen for `account`, with the ring setting of `signed_in` when
-/// `calls_available`.
+/// `calls_available`, and with the purchases row when plans are bought in the
+/// app at all ([`plans_in_app`]).
 pub(crate) fn account_view(
     account: CoreAccount,
     signed_in: &SignedIn,
@@ -105,6 +107,7 @@ pub(crate) fn account_view(
         purchases_on: signed_in
             .purchase
             .setting
+            .filter(|_| plans_in_app(signed_in))
             .map(|setting| setting == PurchaseSetting::SignInEveryTime),
         ..account.into()
     }

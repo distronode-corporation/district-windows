@@ -75,7 +75,12 @@ pub(crate) fn account_cases() -> Vec<Case> {
 
 /// The account page with "Purchases on this computer" read as `setting`.
 fn account_with_purchases(setting: Option<district_core::PurchaseSetting>) -> Session {
-    signed_in()
+    account_of(signed_in(), setting)
+}
+
+/// [`account_with_purchases`], for the account of `session`.
+fn account_of(session: Session, setting: Option<district_core::PurchaseSetting>) -> Session {
+    session
         .answer(
             |e| matches!(e, Effect::ReadPurchaseSetting { .. }),
             |ticket| Event::PurchaseSettingRead { ticket, setting },
@@ -103,4 +108,13 @@ fn the_purchases_row_shows_the_setting_once_read() {
         ))),
         Some(false)
     );
+    // A plan managed on the web leaves the row nothing to switch.
+    for region in ["ca", "eu", "apac"] {
+        for setting in [None, Some(district_core::PurchaseSetting::Off)] {
+            let session = account_of(billing::agency_in(region), setting);
+            assert_eq!(on_of(&session), None, "{region}");
+        }
+    }
+    let no_workspace = signed_in_to(Ok(overview::no_workspaces(&[])));
+    assert_eq!(on_of(&account_of(no_workspace, None)), Some(true));
 }

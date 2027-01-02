@@ -329,12 +329,14 @@ impl UiEvent {
     /// them over: [`events`](Self::events), except for an action that means
     /// different events in different states, which is read against the model
     /// ([`SuperviseAction::End`](crate::supervise::SuperviseAction::End), the
-    /// window closing to the tray).
+    /// window closing to the tray), and for buying or managing a plan in the
+    /// app, which is nothing for a workspace whose plan is managed on the web.
     pub fn events_in(self, model: &Model) -> Vec<Event> {
         match self {
             UiEvent::Supervise {
                 action: crate::supervise::SuperviseAction::End,
             } => supervise::end_events(model),
+            UiEvent::Billing { action } if !billing::is_for_core(&action, model) => Vec::new(),
             action => action.events(),
         }
     }

@@ -8,7 +8,8 @@
 //! shown inside the app (district-core's `purchase` module).
 //!
 //! Every word here is the core's, and no price is: checkout shows the price,
-//! from the service. A plan is chosen from the core's closed lists, and a
+//! from the service. An account outside the United States manages its plan on the
+//! web instead ([`plans_in_app`]). A plan is chosen from the core's closed lists, and a
 //! promotion code is taken only in the shape the core's `PromoCode` reads, so
 //! nothing the member types can build a destination the service refuses. The
 //! one-time links of the hand-off never reach these views: they say only that
@@ -16,8 +17,9 @@
 
 use district_core::{
     AccountSection, BillingEvent, BillingScreen, Event, Model, PlanCard, PlanChoice, PlanStatus,
-    PlanTerm, PlanTier, PromoCode, PurchaseSetting, Renewal, Route, SignedIn, invoice_price,
-    meter_fraction, minutes_used, overage_note, plan_name, subscription_price,
+    PlanTerm, PlanTier, PromoCode, PurchaseSetting, Renewal, Route, SessionState, SignedIn,
+    WorkspacesState, invoice_price, meter_fraction, minutes_used, overage_note, plan_name,
+    subscription_price,
 };
 use district_l10n::WireCategory;
 use district_model::{BillingInvoice, BillingSubscription, WorkspaceBilling};
@@ -325,6 +327,23 @@ pub enum BillingAction {
     },
 }
 
+/// Whether `action` is for the core in `model`'s state. The ones that buy or
+/// manage a plan in the app are not while the plan of the workspace open is
+/// managed on the web ([`plans_in_app`]): the page offers none of them then,
+/// and a press that was already on its way opens nothing.
+pub(crate) fn is_for_core(action: &BillingAction, model: &Model) -> bool {
+    let in_app = matches!(
+        action,
+        BillingAction::ChoosePlan { .. }
+            | BillingAction::ConfirmPurchase
+            | BillingAction::ManageInApp
+    );
+    match model.session() {
+        SessionState::SignedIn(signed_in) if in_app => plans_in_app(signed_in),
+        _ => true,
+    }
+}
+
 /// The core events `action` is, in the order the core is to hear them.
 pub(crate) fn events(action: BillingAction) -> Vec<Event> {
     let event = match action {
@@ -514,10 +533,25 @@ fn invoice_row(invoice: &BillingInvoice) -> InvoiceRowView {
     }
 }
 
+/// The region whose checkout and billing pages open in this app.
+const IN_APP_REGION: &str = "us";
+
+/// Whether plans are bought and managed in this app: for a workspace in the
+/// United States, and for an account with no workspace yet. Every other
+/// workspace's checkout and billing pages are on its own region's website, so
+/// its plan is managed there, in the browser. A region this build does not know
+/// is one of those.
+pub(crate) fn plans_in_app(signed_in: &SignedIn) -> bool {
+    match &signed_in.workspaces {
+        WorkspacesState::Ready(workspaces) => workspaces.active().region == IN_APP_REGION,
+        _ => true,
+    }
+}
+
 /// The purchase controls, while the core offers them to this member here: on
 /// the billing screen, and on the overview of an account with no workspace.
 pub(crate) fn purchase_view(signed_in: &SignedIn) -> Option<PurchaseView> {
-    if !signed_in.offers_plans() {
+    if !signed_in.offers_plans() || !plans_in_app(signed_in) {
         return None;
     }
     let state = &signed_in.purchase;
