@@ -141,6 +141,8 @@ internal sealed class CrashReporter : ICrashReporter, IDisposable
         options.IsGlobalModeEnabled = true;
         options.SendDefaultPii = false;
         options.IsEnvironmentUser = false;
+        // To the DSN's own address and no other.
+        options.CreateHttpMessageHandler = CrashTransport.CreateHandler;
         // Nothing is sent at start up or on a clean quit.
         options.AutoSessionTracking = false;
         options.SendClientReports = false;
