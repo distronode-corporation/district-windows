@@ -94,6 +94,10 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # Against the copy Cargo checked out for the tag Cargo.lock locks.
+      - name: The core's crash reports crate is the core's, plus its patch
+        run: python3 scripts/check-district-crash.py
+
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -337,6 +341,9 @@ jobs:
 
       - name: No hand-written unsafe Rust
         run: python3 scripts/check-unsafe.py
+
+      - name: The check of the core's crash reports crate still catches what it claims to
+        run: python3 scripts/check-district-crash.py --self-test
 
       - name: The flavour check still catches what it claims to
         run: python3 scripts/check-flavours.py --self-test

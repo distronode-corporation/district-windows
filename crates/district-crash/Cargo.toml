@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# district-crash of district-core-rust v13.0.0, the core this app is pinned to,
+# with one change taken from a later core: a report goes only to the address the
+# app was built with. It goes, and district-crash is pinned by tag again like
+# the other crates of the core, when the app moves to core 14.1.0 or later.
+#
+# changes.patch is everything that differs from the core's own copy at the tag.
+# scripts/check-district-crash.py (CI's `rust` job) takes that copy from the
+# core Cargo.lock locks, applies the patch and compares the result with these
+# files, so edit the two together. The core's tests stay in the core; the test
+# of the change is crates/district-ffi/tests/crash_address.rs.
+#
+# Not a member of this workspace: it is the core's crate, held to the core's
+# coverage floors there. So nothing here is inherited; the values are those of
+# the core's workspace manifest at the tag.
+[package]
+name = "district-crash"
+description = "Opt-in crash reports for the District AI desktop apps: nothing is set up or sent without a DSN and the user's consent."
+version = "13.0.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+repository = "https://github.com/distronode-corporation/district-core-rust"
+authors = ["Distronode Corporation"]
+publish = false
+
+[dependencies]
+# The client, the protocol types and the transport.
+sentry = { version = "0.49.3", default-features = false, features = ["backtrace", "contexts", "debug-images", "reqwest", "rustls"] }
+# The client the transport sends with, built here only to stop it following
+# redirects; the same reqwest Sentry's transport uses.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+# The report as JSON, walked to take every home directory path out of it.
+serde_json = "1.0.151"
+thiserror = "2.0.21"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

@@ -7,6 +7,28 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.6.1] - 2027-01-02
+
+District AI 3.6.1 holds fixes: where an account outside the United States manages its plan,
+what a contact's research shows, and signing out of every device.
+
+### Changed
+
+- Accounts outside the US manage their plan on the web. Billing shows them their plan,
+  subscriptions and invoices, and Manage billing on the web opens the page in the browser.
+  The account page shows Purchases on this computer only where plans are bought in the app.
+- Crash reports are sent only to the address the app was built with.
+
+### Fixed
+
+- A contact's dossier no longer lists the contact's tags and an internal id among the research
+  results.
+- A contact's dossier starts with its executive summary, as on the web, instead of placing it
+  among the other headings by name.
+- A contact's dossier in English shows its headings as words, such as "Executive Dossier
+  Summary". It showed the name the service stores, "ExecutiveSummary".
+- Devices: an empty list offers Sign out of every device too. The button was missing there.
+
 ## [3.6.0] - 2026-12-26
 
 District AI 3.6.0 holds fixes only: calls that arrive while the app is starting, the time a

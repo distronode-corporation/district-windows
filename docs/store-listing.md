@@ -19,7 +19,9 @@ What is true of the app, and what the text below says:
   is a game.
 - **Where it is managed.** A subscription is changed or cancelled with District AI (the
   app's billing screen, where the build has one, or the District AI website), never
-  through Microsoft.
+  through Microsoft. From 3.6.1, a workspace whose data is stored outside the United States
+  buys and manages its plan on the District AI website only: the app's billing screen shows
+  its plan and invoices and opens the website in the person's own browser.
 
 Before pasting, check each point against the build being submitted (its billing and
 checkout screens) and against the current text of Microsoft Store Policy 10.8
@@ -43,14 +45,18 @@ bought in the app through District AI's checkout).
 > not by Microsoft, through District AI's own secure checkout, with payments processed by
 > Stripe. The checkout shows the plan, its price and how often it is billed, and names
 > Stripe, before you confirm. You can change or cancel your plan at any time from the
-> app's billing screen or on the District AI website.
+> app's billing screen or on the District AI website. If your data is stored outside the
+> United States, you buy and manage your plan on the District AI website, which the app
+> opens in your browser.
 
 ## Notes for certification (Partner Center "Notes for certification")
 
 > District AI for Windows is a client for the District AI service. It sells District AI
 > subscriptions (not games, and no one-off digital items) through the developer's own
 > checkout, with Stripe as the payment processor, as Store Policy 10.8 permits for apps
-> other than games; the processor is named on the confirmation step of the checkout.
+> other than games; the processor is named on the confirmation step of the checkout. A
+> workspace whose data is stored outside the United States buys and manages its plan on the
+> District AI website, which the app opens in the person's own browser.
 > Account creation happens in the browser, on the District AI sign-in page.
 > [Test account: the reviewer account's email address, and where its password is kept,
 > added at submission. Never put the password in this file.]
@@ -59,6 +65,54 @@ bought in the app through District AI's checkout).
 
 > Subscriptions to District AI plans, sold by District AI through its own checkout
 > (payments by Stripe).
+
+## When the Store skipped a version
+
+Before a release goes to the Store, check which version Partner Center last published. The
+`Store` workflow sends one version's notes: those of the release it is started for. If a
+version in between was never in the Store, its notes would be missing, so:
+
+1. Start the workflow with `mode` set to `draft`, not `submit`. The submission stays
+   uncommitted in Partner Center.
+2. There, add the notes of each skipped version below the new ones, newest first, in both
+   listings.
+3. If a listing's text passes 1500 characters, shorten the oldest notes first. A shortened
+   French text needs the maintainers' approval like any other.
+4. Commit the submission in Partner Center: once it was edited there, the workflow can no
+   longer commit it.
+
+## What's new in this version: 3.6.1
+
+Partner Center, Store listings, "What's new in this version" (1500 characters), one text
+per listing language: en-US below (469 characters) and, in the fr-CA listing, the French
+below (510 characters). Paste each block as it is: the French holds a no-break space
+(U+00A0) before each colon and inside the guillemets.
+
+The notes carry every entry of the CHANGELOG's 3.6.1 section that a person can see; the
+headings shown as words are named in English only, as the French ones always were words.
+The French names on screen (« Gérer la facturation sur le Web », « Fiche de recherche IA »,
+« Déconnecter tous les appareils ») are the app's and the core's reviewed strings; the rest
+of the French is new for 3.6.1 and is signed off by the maintainers' approval of this file's
+pull request. If Partner Center's last published version is not 3.6.0, see "When the Store
+skipped a version" above.
+
+en-US:
+
+```text
+District AI 3.6.1:
+- Billing: an account whose data is stored outside the United States manages its plan on the web. Billing shows the plan, the subscriptions and the invoices, and "Manage billing on the web" opens the page in your browser.
+- Contacts: the AI dossier starts with its summary and shows its headings as words. Tags and an internal number are no longer listed as research results.
+- Devices: "Sign out of every device" is there when the list is empty too.
+```
+
+fr-CA:
+
+```text
+District AI 3.6.1 :
+- Facturation : un compte dont les données sont stockées hors des États-Unis gère son forfait sur le Web. La facturation affiche le forfait, les abonnements et les factures, et « Gérer la facturation sur le Web » ouvre la page dans votre navigateur.
+- Contacts : la fiche de recherche IA commence par son résumé. Les étiquettes et un numéro interne n'y figurent plus parmi les résultats de recherche.
+- Appareils : « Déconnecter tous les appareils » est offert même quand la liste est vide.
+```
 
 ## What's new in this version: 3.6.0
 
@@ -69,9 +123,8 @@ below (550 characters). Paste each block as it is: the French holds a no-break s
 
 The notes carry every entry of the CHANGELOG's 3.6.0 section that a person can see; the
 serde_json update is left out. The French is new for 3.6.0 and is signed off by the
-maintainers' approval of this file's pull request. Before pasting, check which version
-Partner Center last published: if it is not 3.5.0, the notes of each version in between go
-above these.
+maintainers' approval of this file's pull request. If Partner Center's last published
+version is not 3.5.0, see "When the Store skipped a version" above.
 
 en-US:
 

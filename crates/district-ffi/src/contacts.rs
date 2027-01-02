@@ -23,7 +23,7 @@ use crate::calls::{dialable, number_facts};
 use crate::l10n::{cs, l, s};
 use crate::views::{
     AiTextView, EmptyView, FactView, FailureView, LoadStatus, PagingView, ReportAvailability,
-    facts, failure, humanize, localized,
+    facts, failure, humanize, wire,
 };
 
 /// The separator between the parts of one line.
@@ -382,16 +382,31 @@ fn research_status(contact: &Contact) -> Option<String> {
     )
 }
 
-/// What the research found, one "Heading: value" line each, the summary first,
-/// as the Linux app lists them.
+/// Keys the service keeps in the same map that are no part of the research: the
+/// contact's tags, and the id a messaging carrier knows the contact by.
+const NOT_RESEARCH: [&str; 2] = ["tags", "sinchContactId"];
+
+/// What the research found, one "Heading: value" line each, as the Linux app
+/// lists them: the executive summary first, then the `summary` older research
+/// has, then the rest by name.
 fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
     let text = |value: &Value| match value {
         Value::String(text) => Some(text.clone()),
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     };
-    let mut keys: Vec<&String> = intelligence.keys().collect();
-    keys.sort_by_key(|key| (key.as_str() != "summary", key.as_str()));
+    let mut keys: Vec<&String> = intelligence
+        .keys()
+        .filter(|key| !NOT_RESEARCH.contains(&key.as_str()))
+        .collect();
+    keys.sort_by_key(|key| {
+        let place = match key.as_str() {
+            "executiveSummary" => 0,
+            "summary" => 1,
+            _ => 2,
+        };
+        (place, key.as_str())
+    });
     keys.into_iter()
         .filter_map(|key| {
             let shown = match &intelligence[key] {
@@ -402,11 +417,7 @@ fn findings(intelligence: &Map<String, Value>) -> Vec<String> {
                 other => text(other),
             }?;
             (!shown.trim().is_empty()).then(|| {
-                s::contacts_finding(
-                    l(),
-                    &localized(WireCategory::ContactResearchKey, key),
-                    &shown,
-                )
+                s::contacts_finding(l(), &wire(WireCategory::ContactResearchKey, key), &shown)
             })
         })
         .collect()
@@ -524,20 +535,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn findings_put_the_summary_first_and_skip_what_says_nothing() {
+    fn findings_put_the_summaries_first_and_skip_what_says_nothing() {
         let map = json!({
             "topics": ["roofing", 3, null],
+            "competitors": ["Acme"],
             "summary": "Runs a roofing firm.",
+            "executiveSummary": "Wants a quote.",
             "empty": [],
             "blank": " ",
             "nested": {"a": 1},
+            "tags": ["vip"],
+            "sinchContactId": "01ABC",
             "founded_year": 1999
         });
         let map = map.as_object().expect("an object");
         assert_eq!(
             findings(map),
             [
+                "Executive Dossier Summary: Wants a quote.",
                 "Summary: Runs a roofing firm.",
+                "Competitors: Acme",
                 "Founded year: 1999",
                 "Topics: roofing, 3",
             ]

@@ -419,6 +419,118 @@ fn a_viewer_is_offered_no_purchase() {
     assert!(!view.offers_web);
 }
 
+/// Signed in to one workspace whose data is in `region`, as its agency.
+pub(super) fn agency_in(region: &str) -> Session {
+    signed_in_to(Ok(workspaces_in(&[region])))
+}
+
+/// One workspace in each of `regions`, `ws-1` first and open.
+fn workspaces_in(regions: &[&str]) -> WorkspaceListResponse {
+    let workspaces: Vec<_> = regions
+        .iter()
+        .enumerate()
+        .map(|(index, region)| {
+            json!({
+                "id": format!("ws-{}", index + 1),
+                "name": "Example Dental",
+                "region": region,
+                "role": "agency",
+                "subscriptionTier": "VoicePro"
+            })
+        })
+        .collect();
+    contracts::decode(
+        "workspaces by region",
+        json!({
+            "success": true,
+            "total": workspaces.len(),
+            "workspaces": workspaces,
+            "limit": 100, "offset": 0,
+            "degradedRegions": [], "inactiveCount": 0,
+            "defaultWorkspaceId": "ws-1"
+        }),
+    )
+}
+
+/// Regions whose plans are managed on the web: the three there are today, and
+/// names this build does not know.
+const ON_THE_WEB: [&str; 6] = ["ca", "eu", "apac", "US", "xx", ""];
+
+/// A workspace in the United States is offered the chooser. Any other is shown
+/// the very screen purchases being off shows: the plan, the account, and the
+/// link to the web page, which opens in the browser.
+#[test]
+fn a_plan_outside_the_united_states_is_managed_on_the_web() {
+    assert!(view(&ready(buying(agency_in("us")))).purchase.is_some());
+    let read_only = view(&ready(not_buying(signed_in())));
+    for region in ON_THE_WEB {
+        let session = ready(buying(agency_in(region)));
+        let shown = view(&session);
+        assert_eq!(shown.purchase, None, "{region:?}");
+        assert!(shown.offers_web, "{region:?}");
+        assert_eq!(shown, read_only, "{region:?}");
+
+        // Pressing anyway opens nothing, and no step shows.
+        let session = session
+            .ui(choose(None))
+            .ui(action(BillingAction::ConfirmPurchase))
+            .ui(action(BillingAction::ManageInApp));
+        assert_eq!(view(&session), read_only, "{region:?}");
+
+        let opened = session.ui(action(BillingAction::ManageOnWeb));
+        assert!(
+            opened.pending.iter().any(|e| matches!(
+                e,
+                Effect::OpenUrl { url }
+                    if url == "https://www.distronode.com/dashboard/district/billing"
+            )),
+            "{region:?}: {:?}",
+            opened.pending
+        );
+        assert!(
+            !opened.pending.iter().any(|e| matches!(
+                e,
+                Effect::OpenEmbedded { .. } | Effect::OpenOneTimeUrl { .. }
+            )),
+            "{region:?}: {:?}",
+            opened.pending
+        );
+    }
+}
+
+/// The workspace open decides, not the first of the list: the chooser, and the
+/// step naming Stripe with it, goes with a switch to a workspace outside the
+/// United States and is offered again on the way back.
+#[test]
+fn the_open_workspace_decides_where_its_plan_is_managed() {
+    let switch = |session: Session, id: &str| {
+        session
+            .ui(UiEvent::SelectWorkspace {
+                workspace_id: id.to_owned(),
+            })
+            .ui(action(BillingAction::Open))
+    };
+    let session = ready(buying(signed_in_to(Ok(workspaces_in(&["us", "eu"]))))).ui(choose(None));
+    let asked = view(&session).purchase.expect("the chooser");
+    assert!(asked.confirming.is_some());
+
+    let abroad = switch(session, "ws-2").ui(action(BillingAction::ConfirmPurchase));
+    assert!(
+        !abroad
+            .pending
+            .iter()
+            .any(|e| matches!(e, Effect::OpenEmbedded { .. })),
+        "{:?}",
+        abroad.pending
+    );
+    assert_eq!(view(&abroad).purchase, None);
+    assert!(view(&abroad).offers_web);
+
+    let back = switch(abroad, "ws-1");
+    assert!(view(&back).purchase.is_some());
+    assert!(!view(&back).offers_web);
+}
+
 /// The account half's states, each told apart.
 #[test]
 fn the_account_half_never_shows_an_outage_as_none() {

@@ -223,8 +223,18 @@ public sealed class DevicesViewModelTests
         Assert.False(devices.EverywhereEnabled);
         Assert.False(devices.Rows[0].CanSignOut);
 
-        devices.Show(View(rows: []));
+        devices.Show(View(status: new LoadStatus.Failed(V.Failure("Offline."), "Could not list your devices")));
         Assert.False(devices.EverywhereEnabled);
+    }
+
+    [Fact]
+    public void AnEmptyListStillOffersSignOutEverywhere()
+    {
+        var devices = new DevicesViewModel();
+        devices.Show(View(rows: []));
+
+        Assert.Empty(devices.Rows);
+        Assert.True(devices.EverywhereEnabled);
     }
 
     [Fact]
